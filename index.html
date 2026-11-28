@@ -471,7 +471,7 @@ function countdown(m) {
   } else if (rvClock.phase !== m.phase || Math.abs(shown - (s - .5)) > .9) rvClock.endAt = now + (s - .15) * 1000;
   rvClock.phase = m.phase;
   rvTick();
-  const by = (m.by || "").trim().toUpperCase();
+  const by = nameOf(m.by);
   rv.querySelector(".by").textContent = by ? "RESET BY " + by : "";
   rv.querySelector(".note").textContent = m.phase === "delay" ? "LAST CHANCE TO SAVE" : "";
   const pic = rv.querySelector(".pic");
@@ -496,6 +496,8 @@ function countdown(m) {
   edge.classList.toggle("on", hurry);
   if (hurry && s > 0) sparks(W / 2, H * .15, 12, ["#ff4a3d", "#ffd84a"]);
 }
+// the panel calls the host "the streamer": show STREAMER
+const nameOf = n => { const t = String(n || "").trim().toUpperCase(); return t === "THE STREAMER" ? "STREAMER" : t; };
 let saveTimer = 0;
 function saveBubbles() {
   // a dense sheet of bubbles rising fast from the bottom edge, riding just ahead of the wipe
@@ -510,8 +512,8 @@ function saveTransition(m) {
   const rv = $("#rv");
   rv.querySelector(".lbl").textContent = "SAVED!";
   rv.querySelector(".tmr").textContent = "";
-  const who = String(m.user || m.by || "").trim().toUpperCase();
-  rv.querySelector(".by").textContent = who && who !== "THE STREAMER" ? "SAVED BY " + who : "";
+  const who = nameOf(m.user || m.by);
+  rv.querySelector(".by").textContent = who ? "SAVED BY " + who : "";
   rv.querySelector(".note").textContent = "";
   rvClock.phase = null;
   document.body.classList.remove("resetting");
@@ -526,7 +528,7 @@ function saved(m) {
 }
 function resetBoom(m) {
   countdown({ phase: "none" });
-  const rby = String(m.by || "").trim().toUpperCase(), rline = rby && rby !== "THE STREAMER" ? "RESET BY " + rby : "back to the start";
+  const rby = nameOf(m.by), rline = rby ? "RESET BY " + rby : "back to the start";
   lights({ ...m, l1: "RESET!", l2: rline, r1: "RESET!", r2: rline, tone: "red" });
   crack(m); ink({ ...m, seed: (m.seed || 1) + 3 }); setTimeout(() => lightning(m), 400);
 }
