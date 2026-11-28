@@ -7,6 +7,7 @@
 <style>
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #021521; font-family: "Arial Black", Arial, sans-serif; }
   #stage { position: absolute; inset: 0; }
+  body:not(.live) #stage, body:not(.live) #fx { visibility: hidden; }
   #still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   body.shake #stage, body.shake #fx { animation: shake .5s linear 2; }
@@ -508,92 +509,6 @@ function gift(m) {
     setTimeout(() => crack(m), big === "tsunami" ? 2600 : 2200); setTimeout(() => lightning({ ...m, seed: (m.seed || 1) + 5 }), 3600); }
 }
 
-/* ---------------- aquarium idle scene (realistic): reef photo + real fish, both TVs = one wide tank ----------------
-   Fish positions come from the wall clock (Date.now), so a fish leaving the left TV swims into the right one.
-   The right TV shows the reef photo mirrored, so the two pictures meet seamlessly in the middle. */
-let scene = "aquarium";
-// face: which way the picture looks (-1 left, 1 right); size: body length in screen-heights; n: how many
-const AQ_KINDS = [
-  { f: "F1", face: -1, size: .16, n: 3, sp: 60 }, { f: "F2", face: 1, size: .22, n: 1, sp: 38 },
-  { f: "F3", face: -1, size: .15, n: 3, sp: 95 }, { f: "F4", face: -1, size: .17, n: 2, sp: 40, tall: true },
-  { f: "F5", face: 1, size: .15, n: 1, sp: 35 },  { f: "F6", face: -1, size: .16, n: 2, sp: 42 },
-  { f: "F7", face: 1, size: .17, n: 2, sp: 34 },
-  // sharks
-  { f: "S3", face: -1, size: .42, n: 1, sp: 48, big: true }, { f: "S7", face: -1, size: .38, n: 1, sp: 55, big: true },
-  { f: "S14", face: -1, size: .40, n: 1, sp: 52, big: true }, { f: "S15", face: 1, size: .38, n: 1, sp: 50, big: true },
-  // sea dinosaurs (rot levels out pictures drawn at an angle)
-  { f: "D1", face: -1, size: .85, n: 1, sp: 40, big: true, deep: true },                  // megalodon
-  { f: "D10", face: 1, size: .70, n: 1, sp: 36, big: true, rot: -.2 },                    // mosasaurus
-  { f: "D6", face: -1, size: .62, n: 1, sp: 30, big: true },                              // elasmosaurus
-  { f: "D5", face: 1, size: .62, n: 1, sp: 38, big: true, rot: -.55 },                    // liopleurodon
-];
-const AQ = { built: "", fish: [], snow: [], img: {} };
-for (const k of AQ_KINDS) { const im = new Image(); im.src = "aq/" + k.f + ".webp"; AQ.img[k.f] = im; }
-function aqHash(i) { return rng32(i * 7919 + 17); }
-function aqBuild() {
-  const key = W + "x" + H + side;
-  if (AQ.built === key || !W) return;
-  AQ.built = key;
-  let bg = $("#aqbg");
-  if (!bg) { bg = document.createElement("div"); bg.id = "aqbg"; $("#stage").prepend(bg); }
-  bg.style.cssText = "position:absolute;inset:0;background:url(aq/reef.jpg) center/cover no-repeat;" + (side === "right" ? "transform:scaleX(-1);" : "");
-  let sh = $("#aqshade");
-  if (!sh) { sh = document.createElement("div"); sh.id = "aqshade"; $("#stage").append(sh); }
-  // a little darker + bluer so the camera doesn't blow out; deeper at the bottom edges
-  sh.style.cssText = "position:absolute;inset:0;background:linear-gradient(rgba(0,25,45,.22),rgba(0,18,34,.38)),radial-gradient(ellipse at 50% 40%,rgba(0,0,0,0) 45%,rgba(0,8,18,.45) 100%);";
-  // artist credit for the sea-reptile pictures (their licences ask for it) - tiny + faint, right TV only
-  let cr = $("#aqcredit");
-  if (!cr) { cr = document.createElement("div"); cr.id = "aqcredit"; $("#stage").append(cr); }
-  cr.textContent = "Sea reptile art: Macrophyseter, DiBgd (CC BY-SA 4.0), Cody Lake (CC BY 4.0) · Wikimedia Commons";
-  cr.style.cssText = "position:absolute;right:1.2vh;bottom:.8vh;font:1.5vh Arial,sans-serif;color:#fff;opacity:.3;" + (side === "right" ? "" : "display:none;");
-  const WW = 2 * W;
-  AQ.fish = []; let i = 0;
-  for (const k of AQ_KINDS) for (let j = 0; j < k.n; j++, i++) {
-    const r = aqHash(700 + i), depth = k.big ? .8 + r() * .2 : .65 + r() * .35;   // smaller + fainter = further away
-    AQ.fish.push({ k, depth, y: H * (k.big ? .2 + r() * .3 : .12 + r() * .55), dir: r() < .5 ? 1 : -1, x0: r() * 50000,
-                   v: k.sp * (.8 + r() * .4) * depth * S(), bob: r() * 6.28, amp: (8 + r() * 18) * S(), wag: 1.6 + r() * 1.2 });
-  }
-  AQ.fish.sort((a, b) => a.depth - b.depth);
-  AQ.snow = [];
-  for (let s = 0; s < 70; s++) { const r = aqHash(2000 + s); AQ.snow.push({ x: r() * W, y: r() * H, z: .3 + r() * .7, ph: r() * 6.28 }); }
-}
-// draw a fish picture in vertical strips that sway, so the body bends and the tail swishes
-function aqFish(c, im, x, y, w, h, dir, face, t, wag, amp, rot) {
-  const strips = 7, iw = im.naturalWidth, ih = im.naturalHeight, sw = iw / strips;
-  c.save(); c.translate(x, y); c.scale(dir * face, 1);         // picture's own head side stays the head
-  if (rot) c.rotate(rot);                                       // in the picture's own frame
-  for (let s = 0; s < strips; s++) {
-    // u = 0 at the head, 1 at the tail (head is on the picture's "face" side)
-    const u = face > 0 ? 1 - (s + .5) / strips : (s + .5) / strips;
-    const dy = Math.sin(t * wag * 2.2 - u * 2.4) * amp * u * u;
-    c.drawImage(im, s * sw, 0, sw + 1, ih, -w / 2 + s * w / strips, -h / 2 + dy, w / strips + 1, h);
-  }
-  c.restore();
-}
-function aqDraw(c) {
-  const t = Date.now() / 1000, off = vOff(), WW = 2 * W;
-  // drifting particles ("marine snow") - tiny and faint
-  c.fillStyle = "#cfefff";
-  for (const p of AQ.snow) {
-    const x = (p.x + Math.sin(t * .3 + p.ph) * 14 * S() + t * 6 * p.z * S()) % W, y = (p.y + t * 9 * p.z * S()) % H;
-    c.globalAlpha = .12 + .2 * p.z; c.fillRect(x, y, 2.2 * p.z * S() + 1, 2.2 * p.z * S() + 1);
-  }
-  c.globalAlpha = 1;
-  const span = WW + 900 * S();
-  for (const f of AQ.fish) {
-    const im = AQ.img[f.k.f]; if (!im.complete || !im.naturalWidth) continue;
-    const p = ((f.x0 * S() + f.v * t) % span + span) % span;
-    const wx = f.dir > 0 ? p - 450 * S() : WW + 450 * S() - p, x = wx - off;
-    const len = f.k.size * H * f.depth, w = len, h = len * im.naturalHeight / im.naturalWidth;
-    if (x < -w || x > W + w) continue;
-    const y = f.y + Math.sin(t * .45 + f.bob) * f.amp;
-    c.globalAlpha = .55 + .45 * f.depth;
-    aqFish(c, im, x, y, w, h, f.dir, f.k.face, t + f.bob, f.k.big ? .7 : f.wag, (f.k.big ? .03 : .045) * h, f.k.rot);
-  }
-  c.globalAlpha = 1;
-}
-
-
 /* ---------------- main loop ---------------- */
 let last = performance.now(), frameAvg = 16;
 function frame(now) {
@@ -601,11 +516,9 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frameAvg = frameAvg * 0.97 + dt * 1000 * 0.03;
   ctx.clearRect(0, 0, W, H);
-  const aq = scene === "aquarium";
-  if (aq) { aqBuild(); aqDraw(ctx); }
   // bubbles
   if (Math.random() < dt * 4.5 * ambient) addBubble(VENTS[(Math.random() * VENTS.length) | 0] * W + rand(-W * .03, W * .03), H + 20, Math.random() < .25);
-  if (!aq && Math.random() < dt * 1.2 * ambient) addBubble(OCTO.x * W + rand(-W * .05, W * .05), OCTO.y * H + rand(0, H * .1), false);
+  if (Math.random() < dt * 1.2 * ambient) addBubble(OCTO.x * W + rand(-W * .05, W * .05), OCTO.y * H + rand(0, H * .1), false);
   const surface = H * 0.03;
   bubbles = bubbles.filter(b => {
     b.y += b.vy * dt; b.ph += dt * b.wob * 2.2;
@@ -637,14 +550,13 @@ requestAnimationFrame(frame);
 function diag() { return { effects: effects.length, bubbles: bubbles.length, frameAvg: Math.round(frameAvg), side, win: [innerWidth, innerHeight, devicePixelRatio] }; }
 function handle(m, senderId) {
   if (typeof m === "string") { try { m = JSON.parse(m); } catch { return; } }
+  document.body.classList.add("live");
   switch (m.type) {
     case "diag": { const d = diag(); if (senderId && window.__rc) window.__rc.sendCustomMessage(NS, senderId, { type: "diag", ...d }); else console.log(d); break; }
     case "config":
       if (m.side) side = m.side;
       if (m.color) setGlow(m.color);
       if (m.ambient != null) ambient = m.ambient;
-      if (m.scene) setScene(m.scene);
-      AQ.built = "";   // side may have changed
       dbg.style.display = m.debug ? "block" : "none";
       dbg.textContent = "side: " + side;
       break;
@@ -658,13 +570,7 @@ function handle(m, senderId) {
   }
 }
 setGlow("#4ac8ff");
-function setScene(s) {
-  scene = s === "logo" ? "logo" : "aquarium";
-  $("#still").style.display = scene === "logo" ? "" : "none";
-  for (const id of ["#aqbg", "#aqshade", "#aqcredit"]) { const e = $(id); if (e) e.style.display = scene === "logo" ? "none" : ""; }
-  AQ.built = "";
-}
-setScene("aquarium");
+
 
 /* ---------------- Cast receiver ---------------- */
 const PREVIEW = new URLSearchParams(location.search).has("preview");
@@ -679,7 +585,6 @@ if (!PREVIEW && window.cast && cast.framework) {
   rc.start(opts);
 } else {
   const q = new URLSearchParams(location.search); side = q.get("side") || "left";
-  if (q.get("scene")) setScene(q.get("scene"));
   const demo = { user: "TestViewer", gift: "Galaxy", icon: "", count: 25 };
   addEventListener("keydown", e => {
     if ("1234".includes(e.key)) handle({ type: "gift", ...demo, tier: +e.key, seed: Date.now() });
