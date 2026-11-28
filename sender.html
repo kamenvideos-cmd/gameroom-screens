@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Room Screens - remote</title>
+<style>
+  body { margin: 0; min-height: 100vh; background: #14101f; color: #e8e2ff; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  h1 { margin: 0; font-size: 22px; }
+  google-cast-launcher { width: 48px; height: 48px; --connected-color: #3dffb4; --disconnected-color: #b9a4ff; cursor: pointer; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  button { background: #2c2148; color: #e8e2ff; border: 0; border-radius: 8px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
+  button:hover { background: #3e2f66; }
+  p { opacity: .7; font-size: 14px; max-width: 420px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Game Room Screens</h1>
+<google-cast-launcher></google-cast-launcher>
+<p>Tap the cast icon, pick a TV, then fire a test effect.</p>
+<div class="row">
+  <button data-tier="1">Small</button>
+  <button data-tier="2">Medium</button>
+  <button data-tier="3">Big</button>
+  <button data-tier="4">Huge</button>
+</div>
+<script>
+const APP_ID = "279A044C", NS = "urn:x-cast:com.gameroom.fx";
+window.__onGCastApiAvailable = ok => {
+  if (!ok) return;
+  cast.framework.CastContext.getInstance().setOptions({ receiverApplicationId: APP_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+};
+document.querySelectorAll("button[data-tier]").forEach(b => b.onclick = () => {
+  const s = cast.framework.CastContext.getInstance().getCurrentSession();
+  if (s) s.sendMessage(NS, { type: "gift", user: "Remote", gift: "Test", count: 1, tier: +b.dataset.tier });
+});
+</script>
+<script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
+</body>
+</html>
