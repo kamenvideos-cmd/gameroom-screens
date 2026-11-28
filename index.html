@@ -526,7 +526,8 @@ function saved(m) {
 }
 function resetBoom(m) {
   countdown({ phase: "none" });
-  lights({ ...m, l1: "RESET!", l2: "back to the start", r1: "RESET!", r2: "back to the start", tone: "red" });
+  const rby = String(m.by || "").trim().toUpperCase(), rline = rby && rby !== "THE STREAMER" ? "RESET BY " + rby : "back to the start";
+  lights({ ...m, l1: "RESET!", l2: rline, r1: "RESET!", r2: rline, tone: "red" });
   crack(m); ink({ ...m, seed: (m.seed || 1) + 3 }); setTimeout(() => lightning(m), 400);
 }
 
