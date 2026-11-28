@@ -137,7 +137,7 @@ const BUB = document.createElement("canvas"); BUB.width = BUB.height = 64;
   b.fillStyle = g; b.beginPath(); b.arc(32, 32, 31, 0, 7); b.fill();
   b.fillStyle = "rgba(255,255,255,0.85)"; b.beginPath(); b.ellipse(22, 20, 7, 4.5, -0.6, 0, 7); b.fill();
 })();
-let bubbles = [], parts = [], ambient = 1;
+let bubbles = [], parts = [], ambient = 0;   // the logo video has its own bubbles: no extra ones while idle (saves the TV a lot of work)
 const VENTS = [0.06, 0.17, 0.29, 0.71, 0.83, 0.94];
 function addBubble(x, y, big) {
   const r = (big ? rand(7, 20) : rand(2.5, 9)) * S();
@@ -552,11 +552,17 @@ function gift(m) {
 }
 
 /* ---------------- main loop ---------------- */
-let last = performance.now(), frameAvg = 16;
+let last = performance.now(), frameAvg = 16, cleared = false;
 function frame(now) {
   if (document.body.classList.contains("resetting")) { last = now; requestAnimationFrame(frame); return; }   // canvas is hidden: give the TV's CPU to the timer
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frameAvg = frameAvg * 0.97 + dt * 1000 * 0.03;
+  // nothing moving on the canvas: leave it alone (an empty, already-clear canvas costs nothing)
+  if (!bubbles.length && !effects.length && !parts.length && ambient === 0) {
+    if (!cleared) { ctx.clearRect(0, 0, W, H); cleared = true; }
+    requestAnimationFrame(frame); return;
+  }
+  cleared = false;
   ctx.clearRect(0, 0, W, H);
   // bubbles
   if (Math.random() < dt * 4.5 * ambient) addBubble(VENTS[(Math.random() * VENTS.length) | 0] * W + rand(-W * .03, W * .03), H + 20, Math.random() < .25);
