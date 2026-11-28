@@ -60,6 +60,18 @@
   #lights.red { box-shadow: 0 0 6vh rgba(255,74,61,.6), inset 0 0 4vh rgba(255,74,61,.3); }
   #lights.red .l1 { background: linear-gradient(#ffd0c9, #ff4a3d 60%, #b5121b); -webkit-background-clip: text; background-clip: text; }
   #lights.green .l1 { background: linear-gradient(#eafff0, #5ad47a 60%, #1f8f45); -webkit-background-clip: text; background-clip: text; }
+  /* the lawn game's own SAVE? reset timer - while a reset is coming it's the only thing on the TVs */
+  @font-face { font-family: LawnCartoon; src: url(LuckiestGuy-Regular.ttf) format("truetype"); }
+  #rv { position: absolute; inset: 0; display: none; background: #0b0814; font-family: LawnCartoon, "Arial Black", sans-serif; pointer-events: none; }
+  body.resetting #rv { display: block; }
+  body.resetting #stage, body.resetting #fx, body.resetting #banner, body.resetting #lights, body.resetting #count,
+  body.resetting #redge, body.resetting #counter, body.resetting #flash { display: none !important; }
+  #rv .p { position: absolute; left: 50%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
+  #rv .lbl { top: 20%; font-size: 15vh; color: #fff; -webkit-text-stroke: 1.2vh #171022; paint-order: stroke fill; filter: drop-shadow(0 1vh 0 #171022); }
+  #rv .pic { top: 46%; width: 30vh; height: 30vh; object-fit: contain; filter: drop-shadow(0 1.6vh .8vh #0007); }
+  #rv .tmr { top: 74%; font-size: 19vh; line-height: 1; color: #ff8a94; font-variant-numeric: tabular-nums; -webkit-text-stroke: 1.2vh #171022; paint-order: stroke fill; filter: drop-shadow(0 1vh 0 #171022); }
+  #rv .by { top: 91%; font-size: 7vh; color: #ff6b6b; -webkit-text-stroke: .8vh #171022; paint-order: stroke fill; filter: drop-shadow(0 .8vh 0 #171022); }
+  #rv .note { position: absolute; right: 4%; bottom: 5%; font-size: 4.2vh; color: #fff; -webkit-text-stroke: .5vh #171022; paint-order: stroke fill; }
   #dbg { position: absolute; left: 1vh; top: 1vh; color: #fffa; font: 2.4vh monospace; display: none; text-shadow: 0 0 .5vh #000; }
 </style>
 </head>
@@ -72,6 +84,7 @@
 <div id="redge"></div>
 <div id="count"><div class="big"></div><div class="save"><span class="t1">SEND</span><img alt=""><span class="t2"></span></div></div>
 <div id="counter"></div>
+<div id="rv"><div class="p lbl">SAVE?</div><img class="p pic" alt=""><div class="p tmr"></div><div class="p by"></div><div class="note"></div></div>
 <div id="dbg"></div>
 <script>
 "use strict";
@@ -411,8 +424,19 @@ function countdown(m) {
   const counterEl = $("#counter");
   counterEl.style.display = m.show_counter && m.counter ? "block" : "none";
   counterEl.textContent = m.counter || "";
-  if (!m.phase || m.phase === "none") { el.classList.remove("show", "hurry"); edge.classList.remove("on"); return; }
+  if (!m.phase || m.phase === "none") { el.classList.remove("show", "hurry"); edge.classList.remove("on"); document.body.classList.remove("resetting"); return; }
   const s = Math.max(0, m.secs | 0);
+  /* the lawn game's timer, alone on screen (no logo) */
+  const rv = $("#rv");
+  rv.querySelector(".lbl").textContent = m.label || "SAVE?";
+  rv.querySelector(".tmr").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  const by = (m.by || "").trim().toUpperCase();
+  rv.querySelector(".by").textContent = by ? "RESET BY " + by : "";
+  rv.querySelector(".note").textContent = m.phase === "delay" ? "LAST CHANCE TO SAVE" : "";
+  const pic = rv.querySelector(".pic");
+  const icon = m.game === "ONE MORE LAWN" ? "reset-watermelon.png" : m.save_icon;   // the lawn's own SAVE picture
+  if (icon) { if (pic.getAttribute("src") !== icon) pic.src = icon; pic.style.display = ""; } else pic.style.display = "none";
+  document.body.classList.add("resetting");
   const big = el.querySelector(".big");
   el.classList.toggle("delay", m.phase === "delay");
   if (m.phase === "count") {
@@ -539,6 +563,8 @@ if (!PREVIEW && window.cast && cast.framework) {
     if ("1234".includes(e.key)) handle({ type: "gift", ...demo, tier: +e.key, seed: Date.now() });
   });
   window.handle = handle;
+  if (q.has("cd")) handle({ type: "countdown", phase: q.get("phase") || "count", secs: +q.get("cd"), save_gift: "Watermelon Love",
+                            save_icon: q.get("icon") || "", by: q.get("by") || "" });
 }
 </script>
 </body>
