@@ -5,27 +5,15 @@
 <title>Game Room Screens</title>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 <style>
-  /* transparent: on Cast TVs the video is drawn on a hardware layer BEHIND the page, so nothing opaque may cover it */
-  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: "Arial Black", Arial, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #021521; font-family: "Arial Black", Arial, sans-serif; }
   #stage { position: absolute; inset: 0; }
-  #stage img, #stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  #flail { opacity: 0; transition: opacity .45s; }
-  cast-media-player { position: absolute; inset: 0; display: none;
-    --splash-image: none; --logo-image: none; --background-image: none; --watermark-image: none;
-    --progress-color: transparent; --theme-hue: 195; --playback-logo-image: none; }
-  body.caf cast-media-player { display: block; }
-  body.caf #scene, body.caf #flail { display: none; }
-  #flail.on { opacity: 1; }
-  #glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
-    background: radial-gradient(ellipse 30% 40% at 50% 42%, var(--glow, #4ac8ff), transparent 70%); }
-  #glow.on { animation: glowpulse 1.6s ease-out; }
-  @keyframes glowpulse { 0% { opacity: .9 } 100% { opacity: 0 } }
+  #still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   body.shake #stage, body.shake #fx { animation: shake .5s linear 2; }
   @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-1.6vh,.8vh)} 40%{transform:translate(1.6vh,-.8vh)} 60%{transform:translate(-1.2vh,-.8vh)} 80%{transform:translate(1.2vh,.8vh)} }
-  #flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, #bff6ff, #4ac8ff00 70%); opacity: 0; pointer-events: none; }
-  #flash.on { animation: flash .7s ease-out; }
-  @keyframes flash { 0% { opacity: .9 } 100% { opacity: 0 } }
+  #flash { position: absolute; inset: 0; background: #e8fbff; opacity: 0; pointer-events: none; }
+  #flash.on { animation: flash .6s ease-out; }
+  @keyframes flash { 0% { opacity: .85 } 100% { opacity: 0 } }
   #banner { position: absolute; left: 50%; bottom: 4vh; transform: translate(-50%, 40vh); display: flex; align-items: center; gap: 2vh;
     padding: 1.4vh 4vh 1.4vh 1.6vh; border-radius: 99vh; background: rgba(2,20,38,.85); border: .35vh solid var(--glow, #4ac8ff);
     color: #fff; font-size: 4vh; white-space: nowrap; transition: transform .45s cubic-bezier(.3,1.4,.5,1); box-shadow: 0 0 4vh var(--glow, #4ac8ff); }
@@ -33,62 +21,60 @@
   #banner img { width: 7.5vh; height: 7.5vh; object-fit: contain; }
   #banner .who { color: var(--glow, #7fe3ff); }
   #banner .cnt { color: #ffd84a; }
-  .flyer { position: absolute; width: 26vh; height: 26vh; pointer-events: none; background-size: contain; background-repeat: no-repeat; background-position: center; }
-  .flyer.bubble { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffffcc 0 8%, #bff6ff55 18%, #4ac8ff22 55%, #4ac8ff88 70%, #ffffffaa 72%, #4ac8ff00 76%); }
-  #big { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; pointer-events: none; opacity: 0; color: #fff; text-align: center; }
-  #big.show { animation: bigtext 3.2s ease-out forwards; }
-  #big .l1 { font-size: 12vh; text-shadow: 0 0 4vh var(--glow, #4ac8ff), 0 .6vh 0 #031726; }
-  #big .l2 { font-size: 6vh; color: #ffd84a; text-shadow: 0 .5vh 0 #031726; }
-  @keyframes bigtext { 0% { opacity: 0; transform: scale(.4) } 12% { opacity: 1; transform: scale(1.1) } 20% { transform: scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: scale(1.05) } }
-  #dbg { position: absolute; left: 1vh; top: 1vh; color: #fff9; font: 2vh monospace; display: none; }
+
+  /* name in lights: marquee sign with chasing bulbs */
+  #lights { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.3); opacity: 0; pointer-events: none;
+    padding: 4vh 6vh; border-radius: 3vh; background: rgba(10,6,24,.88); text-align: center; white-space: nowrap; max-width: 92vw;
+    box-shadow: 0 0 6vh rgba(255,216,74,.45), inset 0 0 4vh rgba(255,216,74,.25); }
+  #lights.show { animation: lightsIn 4.2s cubic-bezier(.3,1.4,.5,1) forwards; }
+  @keyframes lightsIn { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.3) } 10% { opacity: 1; transform: translate(-50%,-50%) scale(1.06) }
+    16% { transform: translate(-50%,-50%) scale(1) } 85% { opacity: 1; transform: translate(-50%,-50%) scale(1) } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.1) } }
+  #lights::before { content: ""; position: absolute; inset: 0; border-radius: 3vh; padding: 1.4vh;
+    background: repeating-linear-gradient(90deg, #ffd84a 0 1.2vh, transparent 1.2vh 3vh), repeating-linear-gradient(0deg, #ffd84a 0 1.2vh, transparent 1.2vh 3vh);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: chase .35s linear infinite; filter: drop-shadow(0 0 .8vh #ffd84a); }
+  @keyframes chase { 0% { background-position: 0 0, 0 0 } 100% { background-position: 3vh 0, 0 3vh } }
+  #lights .l1 { font-size: 15vh; line-height: 1.05; background: linear-gradient(#fff6c4, #ffd84a 55%, #ff9d2e); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 1.5vh rgba(255,216,74,.8)); animation: blink .5s steps(2) infinite; }
+  #lights .l2 { font-size: 6.5vh; color: #7fe3ff; margin-top: 1vh; text-shadow: 0 0 2vh #4ac8ff; }
+  #lights .combo { display: inline-block; color: #ff4fa0; font-size: 7vh; margin-left: 2vh; text-shadow: 0 0 2vh #ff4fa0; }
+  @keyframes blink { 0% { filter: drop-shadow(0 0 1.5vh rgba(255,216,74,.9)) brightness(1.15) } 100% { filter: drop-shadow(0 0 .6vh rgba(255,216,74,.5)) brightness(.95) } }
+  #dbg { position: absolute; left: 1vh; top: 1vh; color: #fffa; font: 2.4vh monospace; display: none; text-shadow: 0 0 .5vh #000; }
 </style>
 </head>
 <body>
-<div id="stage">
-  <img id="still" src="omizu.webp" alt="">
-  <!-- the animation is pre-rendered (art/render_scene.py): calm loop + flailing loop for gifts, both 20 s, kept in sync -->
-  <!-- on the TVs the video goes through Cast's own player (plain <video> stays invisible there) -->
-  <cast-media-player id="player"></cast-media-player>
-  <video id="scene" src="scene.mp4" muted loop playsinline preload="auto"></video>
-  <video id="flail" muted loop playsinline preload="none"></video>
-  <div id="glow"></div>
-</div>
+<div id="stage"><img id="still" src="omizu.webp" alt=""></div>
 <canvas id="fx"></canvas>
 <div id="flash"></div>
-<div id="big"><div class="l1"></div><div class="l2"></div></div>
+<div id="lights"><div class="l1"></div><div class="l2"><span class="what"></span><span class="combo"></span></div></div>
 <div id="banner"><span class="txt"></span><img class="gift" alt=""></div>
 <div id="dbg"></div>
 <script>
 "use strict";
 const NS = "urn:x-cast:com.gameroom.fx";
 const $ = s => document.querySelector(s);
-const banner = $("#banner"), dbg = $("#dbg"), scene = $("#scene"), flail = $("#flail");
+const banner = $("#banner"), dbg = $("#dbg");
 let side = "left";
-const OCTO = { x: 835 / 1672, y: 400 / 941 };   // octopus centre, as a fraction of the screen
+const OCTO = { x: 835 / 1672, y: 400 / 941 };
 
-/* ================= videos ================= */
-function kick(v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-scene.addEventListener("playing", () => { if (!document.body.classList.contains("caf")) $("#still").style.visibility = "hidden"; });
-let usePlain = true;
-setInterval(() => { if (usePlain && scene.paused) kick(scene); }, 3000);   // never stay frozen
-let flailTimer = 0;
-function startFlail(ms) {
-  if (!usePlain) return;   // Cast player shows one video only; gifts use glow/bubbles instead
-  // jump the flailing loop to the same spot so the water/light don't jump, then fade it in
-  try { flail.currentTime = scene.currentTime; } catch (e) {}
-  kick(flail);
-  flail.classList.add("on");
-  clearTimeout(flailTimer);
-  flailTimer = setTimeout(() => { flail.classList.remove("on"); setTimeout(() => { if (!flail.classList.contains("on")) flail.pause(); }, 600); }, ms);
-}
-
-/* ================= 2D overlay: bubbles + gift particles ================= */
+/* ---------------- canvas + helpers ---------------- */
 const cv = $("#fx"), ctx = cv.getContext("2d");
 let W = 0, H = 0;
 function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
 addEventListener("resize", resize); resize();
 const rand = (a, b) => a + Math.random() * (b - a);
+function rng32(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// both TVs form one wall: left TV shows wall x 0..W, right TV shows W..2W
+const vOff = () => side === "right" ? W : 0;
+const S = () => H / 900;   // size unit
+function restartClass(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); }
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
+/* ---------------- effect system ---------------- */
+let effects = [];   // each: {t0, dur, draw(ctx, t, k)} ; k = 0..1 progress
+function addFx(dur, draw, delay = 0) { effects.push({ t0: performance.now() + delay, dur, draw }); }
+
+/* ---- ambient bubbles ---- */
 const BUB = document.createElement("canvas"); BUB.width = BUB.height = 64;
 (() => {
   const b = BUB.getContext("2d");
@@ -97,61 +83,290 @@ const BUB = document.createElement("canvas"); BUB.width = BUB.height = 64;
   g.addColorStop(0.92, "rgba(210,250,255,0.75)"); g.addColorStop(1, "rgba(210,250,255,0)");
   b.fillStyle = g; b.beginPath(); b.arc(32, 32, 31, 0, 7); b.fill();
   b.fillStyle = "rgba(255,255,255,0.85)"; b.beginPath(); b.ellipse(22, 20, 7, 4.5, -0.6, 0, 7); b.fill();
-  b.fillStyle = "rgba(255,255,255,0.5)"; b.beginPath(); b.arc(41, 43, 2.5, 0, 7); b.fill();
 })();
-
-let bubbles = [], parts = [];
+let bubbles = [], parts = [], ambient = 1;
 const VENTS = [0.06, 0.17, 0.29, 0.71, 0.83, 0.94];
 function addBubble(x, y, big) {
-  const r = (big ? rand(7, 20) : rand(2.5, 9)) * H / 900;
-  bubbles.push({ x, y, r, vy: -(rand(45, 85) + r * 4) * H / 900, ph: rand(0, 6.28), wob: rand(0.6, 1.6), amp: rand(4, 14) * H / 900 });
+  const r = (big ? rand(7, 20) : rand(2.5, 9)) * S();
+  bubbles.push({ x, y, r, vy: -(rand(45, 85) + r * 4) * S(), ph: rand(0, 6.28), wob: rand(0.6, 1.6), amp: rand(4, 14) * S() });
 }
-function bubbleBurst(n, x = OCTO.x * W, y = OCTO.y * H) {
-  for (let i = 0; i < n; i++) addBubble(x + rand(-W * .07, W * .07), y + rand(-H * .05, H * .12), Math.random() < .45);
+function bubbleBurst(n, x = OCTO.x * W, y = OCTO.y * H) { for (let i = 0; i < n; i++) addBubble(x + rand(-W * .08, W * .08), y + rand(-H * .05, H * .15), Math.random() < .45); }
+function sparks(x, y, n, cols) {
+  cols = cols || ["#bff6ff", "#4ac8ff", "#3dffb4", "#b69cff", "#ffffff", "#ffd84a"];
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.283), sp = rand(2, 12) * S();
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: .07 * S(), life: rand(40, 90), age: 0, size: rand(3, 8) * S(), col: cols[i % cols.length] }); }
 }
-function burst(x, y, n, opts = {}) {
-  const pal = ["#bff6ff", "#4ac8ff", "#3dffb4", "#b69cff", "#ffffff", "#ffd84a"];
-  for (let i = 0; i < n; i++) {
-    const a = rand(0, 6.283), sp = rand(opts.min || 2, opts.max || 11) * H / 900;
-    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: .06 * H / 900, life: rand(50, 100), age: 0,
-      size: rand(3, 9) * H / 900, col: pal[i % pal.length] });
-  }
-}
-function fireworks(count) {
-  for (let k = 0; k < count; k++) setTimeout(() => burst(rand(W * .12, W * .88), rand(H * .12, H * .5), 70, { min: 3, max: 13 }), k * 260);
-}
-let last = performance.now(), ambient = 1, frameAvg = 16;
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  frameAvg = frameAvg * 0.97 + (dt * 1000) * 0.03;
-  ctx.clearRect(0, 0, W, H);
-  if (Math.random() < dt * 4.5 * ambient) addBubble(VENTS[(Math.random() * VENTS.length) | 0] * W + rand(-W * .03, W * .03), H + 20, Math.random() < .25);
-  if (Math.random() < dt * 1.2 * ambient) addBubble(OCTO.x * W + rand(-W * .05, W * .05), OCTO.y * H + rand(0, H * .1), false);
-  const surface = H * 0.03;
-  bubbles = bubbles.filter(b => {
-    b.y += b.vy * dt; b.ph += dt * b.wob * 2.2;
-    const x = b.x + Math.sin(b.ph) * b.amp;
-    if (b.y < surface) {
-      for (let i = 0; i < 4; i++) parts.push({ x, y: surface, vx: rand(-1.5, 1.5), vy: rand(-1.5, .2), g: .04, life: 25, age: 0, size: 2 * H / 900, col: "#dff9ff" });
-      return false;
-    }
-    ctx.globalAlpha = 0.9 * Math.min(1, (b.y - surface) / (H * .08));
-    ctx.drawImage(BUB, x - b.r, b.y - b.r, b.r * 2, b.r * 2);
-    return true;
-  });
-  parts = parts.filter(p => p.age < p.life);
-  for (const p of parts) {
-    p.age++; p.vy += p.g; p.x += p.vx; p.y += p.vy; p.vx *= 0.985;
-    ctx.globalAlpha = 1 - p.age / p.life; ctx.fillStyle = p.col;
-    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-  }
-  ctx.globalAlpha = 1;
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
 
-/* ================= gift effects ================= */
-function restartClass(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); }
+/* ---- 1. creatures swimming across both TVs ---- */
+function drawFish(c, x, y, len, dir, hue, wig) {
+  c.save(); c.translate(x, y); c.scale(dir, 1);
+  const g = c.createLinearGradient(0, -len * .3, 0, len * .3);
+  g.addColorStop(0, `hsl(${hue},90%,65%)`); g.addColorStop(1, `hsl(${hue + 20},80%,35%)`);
+  c.fillStyle = g;
+  c.beginPath(); c.ellipse(0, 0, len * .5, len * .22, 0, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(-len * .42, 0); c.lineTo(-len * .78, -len * .24 + wig); c.lineTo(-len * .78, len * .24 + wig); c.closePath(); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(len * .3, -len * .05, len * .06, 0, 7); c.fill();
+  c.fillStyle = "#000"; c.beginPath(); c.arc(len * .32, -len * .05, len * .03, 0, 7); c.fill();
+  c.restore();
+}
+function drawShark(c, x, y, len, dir, swish) {
+  c.save(); c.translate(x, y); c.scale(dir, 1);
+  const g = c.createLinearGradient(0, -len * .2, 0, len * .2);
+  g.addColorStop(0, "#5b7489"); g.addColorStop(.55, "#3a4d5e"); g.addColorStop(.56, "#c9d6df"); g.addColorStop(1, "#9fb1bd");
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(len * .55, 0);
+  c.quadraticCurveTo(len * .35, -len * .16, 0, -len * .15);
+  c.lineTo(-len * .38, -len * .06);
+  c.lineTo(-len * .58, -len * .26 + swish); c.lineTo(-len * .5, 0 + swish * .3); c.lineTo(-len * .6, len * .18 + swish);
+  c.lineTo(-len * .38, len * .05);
+  c.quadraticCurveTo(0, len * .14, len * .38, len * .08);
+  c.quadraticCurveTo(len * .52, len * .05, len * .55, 0);
+  c.fill();
+  c.fillStyle = "#3a4d5e";   // dorsal + pectoral fins
+  c.beginPath(); c.moveTo(len * .05, -len * .14); c.lineTo(-len * .08, -len * .36); c.lineTo(-len * .16, -len * .12); c.fill();
+  c.beginPath(); c.moveTo(len * .12, len * .08); c.lineTo(-len * .02, len * .26); c.lineTo(-len * .06, len * .07); c.fill();
+  c.strokeStyle = "#2a3946"; c.lineWidth = len * .006;
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(len * (.22 - i * .035), -len * .06); c.lineTo(len * (.2 - i * .035), len * .03); c.stroke(); }
+  c.fillStyle = "#0b0f14"; c.beginPath(); c.arc(len * .38, -len * .04, len * .018, 0, 7); c.fill();
+  c.strokeStyle = "#1b2630"; c.lineWidth = len * .008; c.beginPath(); c.moveTo(len * .5, len * .03); c.quadraticCurveTo(len * .38, len * .07, len * .3, len * .045); c.stroke();
+  c.restore();
+}
+function swim(m) {
+  const rng = rng32(m.seed || 1), dir = rng() < .5 ? 1 : -1, kind = m.kind || "fish";
+  const dur = kind === "fish" ? 6000 : kind === "shark" ? 5200 : 4800;
+  const fish = [];
+  for (let i = 0; i < 16; i++) fish.push({ dy: rng() * .55 + .2, lag: rng() * .35, len: (rng() * 40 + 60), hue: [180, 30, 200, 300, 45][i % 5], sp: rng() * 6 + 4 });
+  addFx(dur, (c, t, k) => {
+    const off = vOff();
+    if (kind === "fish") {
+      for (const f of fish) {
+        const kk = Math.min(1, Math.max(0, (k - f.lag * .3) / .75));
+        const vx = dir > 0 ? -0.15 * W + kk * 2.3 * W : 2.15 * W - kk * 2.3 * W;
+        drawFish(c, vx - off, f.dy * H + Math.sin(t / 300 + f.sp) * 12 * S(), f.len * S(), dir, f.hue, Math.sin(t / 90 + f.sp) * 6 * S());
+      }
+    } else if (kind === "shark") {
+      const len = 520 * S();
+      const vx = dir > 0 ? -0.4 * W + k * 2.8 * W : 2.4 * W - k * 2.8 * W;
+      drawShark(c, vx - off, H * .42 + Math.sin(t / 500) * 25 * S(), len, dir, Math.sin(t / 120) * 22 * S());
+    } else {   // giant tentacle sweeping up from below and across
+      const baseX = (dir > 0 ? -0.2 * W + k * 2.4 * W : 2.2 * W - k * 2.4 * W) - off;
+      const rise = Math.sin(Math.PI * Math.min(1, k * 1.05));
+      const len = H * 1.05 * rise, segs = 26;
+      const pts = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const curl = Math.sin(t / 260 + u * 4.5) * 150 * S() * u + dir * -u * u * 320 * S();
+        pts.push([baseX + curl, H + 60 * S() - u * len]);
+      }
+      for (let i = 0; i < segs; i++) {
+        const u = i / segs, w = (1 - u) * 170 * S() + 14 * S();
+        c.strokeStyle = `hsl(${262 - u * 10},55%,${26 + u * 8}%)`; c.lineWidth = w; c.lineCap = "round";
+        c.beginPath(); c.moveTo(pts[i][0], pts[i][1]); c.lineTo(pts[i + 1][0], pts[i + 1][1]); c.stroke();
+      }
+      for (let i = 1; i < segs; i += 2) {   // suckers along one side
+        const u = i / segs, w = (1 - u) * 170 * S() + 14 * S();
+        c.fillStyle = "#3ff0ff"; c.beginPath(); c.arc(pts[i][0] + dir * w * .32, pts[i][1], w * .16, 0, 7); c.fill();
+        c.fillStyle = "#14385a"; c.beginPath(); c.arc(pts[i][0] + dir * w * .32, pts[i][1], w * .07, 0, 7); c.fill();
+      }
+    }
+  });
+  bubbleBurst(kind === "fish" ? 10 : 25, W / 2, H * .7);
+}
+
+/* ---- 2. ink splat + screen crack ---- */
+function ink(m) {
+  const rng = rng32((m.seed || 1) + (side === "right" ? 99 : 0));
+  const splats = [];
+  const n = 3 + Math.floor(rng() * 3);
+  for (let i = 0; i < n; i++) {
+    const x = (rng() * .8 + .1) * W, y = (rng() * .6 + .1) * H, r = (rng() * 90 + 70) * S();
+    const blobs = [], drips = [];
+    for (let j = 0; j < 18; j++) { const a = rng() * 6.283, d = r * (0.6 + rng() * 0.9); blobs.push([Math.cos(a) * d, Math.sin(a) * d, r * (0.08 + rng() * 0.22)]); }
+    for (let j = 0; j < 4; j++) drips.push([(rng() - .5) * r * 1.2, r * (0.3 + rng() * .4), r * (0.07 + rng() * 0.07), rng() * .6 + .4]);
+    splats.push({ x, y, r, blobs, drips, delay: i * 120 });
+  }
+  addFx(5200, (c, t, k) => {
+    const fade = k > .78 ? 1 - (k - .78) / .22 : 1;
+    for (const s of splats) {
+      const kk = Math.min(1, Math.max(0, (t - s.delay) / 180));
+      if (kk <= 0) continue;
+      c.globalAlpha = fade * .94;
+      c.fillStyle = "#12061f";
+      const sc = .4 + .6 * ease(kk);
+      c.beginPath(); c.arc(s.x, s.y, s.r * sc, 0, 7); c.fill();
+      for (const b of s.blobs) { c.beginPath(); c.arc(s.x + b[0] * sc, s.y + b[1] * sc, b[2], 0, 7); c.fill(); }
+      for (const d of s.drips) {   // drips run down over time
+        const len = Math.min(1, t / 4200) * d[3] * H * .45;
+        c.fillRect(s.x + d[0] - d[2] / 2, s.y + d[1] - 5, d[2], len);
+        c.beginPath(); c.arc(s.x + d[0], s.y + d[1] + len, d[2] * .6, 0, 7); c.fill();
+      }
+      c.globalAlpha = fade * .35; c.fillStyle = "#7b3fd0";   // purple sheen
+      c.beginPath(); c.ellipse(s.x - s.r * .3, s.y - s.r * .35, s.r * .35 * sc, s.r * .15 * sc, -.5, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+  });
+  restartClass(document.body, "shake");
+}
+function crack(m) {
+  const rng = rng32((m.seed || 1) + (side === "right" ? 7 : 0));
+  const cx = (rng() * .5 + .25) * W, cy = (rng() * .5 + .2) * H;
+  const lines = [];
+  const arms = 9 + Math.floor(rng() * 5);
+  for (let i = 0; i < arms; i++) {
+    let a = i / arms * 6.283 + rng() * .4, x = cx, y = cy;
+    const pts = [[x, y]], L = (rng() * .5 + .5) * Math.max(W, H) * .7;
+    for (let d = 0; d < L;) { const st = (rng() * 30 + 20) * S(); d += st; a += (rng() - .5) * .5; x += Math.cos(a) * st; y += Math.sin(a) * st; pts.push([x, y]);
+      if (rng() < .12) { let b = a + (rng() < .5 ? .7 : -.7), bx = x, by = y; const bp = [[bx, by]]; for (let j = 0; j < 5; j++) { b += (rng() - .5) * .5; bx += Math.cos(b) * 25 * S(); by += Math.sin(b) * 25 * S(); bp.push([bx, by]); } lines.push(bp); } }
+    lines.push(pts);
+  }
+  const rings = [];
+  for (let r = 1; r <= 3; r++) for (let i = 0; i < arms; i++) if (rng() < .7) rings.push([r * 45 * S() * (1 + rng() * .3), i / arms * 6.283, (i + 1) / arms * 6.283]);
+  addFx(4500, (c, t, k) => {
+    const fade = k > .75 ? 1 - (k - .75) / .25 : 1;
+    const grow = Math.min(1, t / 140);
+    c.globalAlpha = fade;
+    c.lineJoin = "round";
+    for (const pass of [[6 * S(), "rgba(0,0,0,.45)"], [2.2 * S(), "rgba(235,250,255,.95)"]]) {
+      c.lineWidth = pass[0]; c.strokeStyle = pass[1];
+      for (const p of lines) { c.beginPath(); c.moveTo(p[0][0], p[0][1]); const n = Math.max(2, Math.floor(p.length * grow)); for (let i = 1; i < n; i++) c.lineTo(p[i][0], p[i][1]); c.stroke(); }
+      for (const r of rings) { c.beginPath(); c.arc(cx, cy, r[0], r[1], r[2]); c.stroke(); }
+    }
+    c.fillStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.arc(cx, cy, 10 * S(), 0, 7); c.fill();
+    c.globalAlpha = 1;
+  });
+  restartClass($("#flash"), "on"); restartClass(document.body, "shake");
+  sparks(cx, cy, 60, ["#ffffff", "#dff9ff", "#bff6ff"]);
+}
+
+/* ---- 3. lightning across both TVs + tsunami ---- */
+function lightning(m) {
+  const rng = rng32(m.seed || 1);
+  // one bolt across the whole wall: start top of left TV, end lower right TV (or mirrored)
+  const flip = rng() < .5;
+  const a = [(rng() * .4 + .1) * W, -20], b = [(rng() * .4 + 1.5) * W, (rng() * .3 + .6) * H];
+  if (flip) { a[0] = 2 * W - a[0]; b[0] = 2 * W - b[0]; }
+  function bolt(p, q, disp, depth, out) {
+    if (depth === 0) { out.push([p, q]); return; }
+    const mx = (p[0] + q[0]) / 2 + (rng() - .5) * disp, my = (p[1] + q[1]) / 2 + (rng() - .5) * disp;
+    bolt(p, [mx, my], disp / 2, depth - 1, out); bolt([mx, my], q, disp / 2, depth - 1, out);
+    if (depth > 3 && rng() < .35) { const bx = mx + (rng() - .5) * disp * 1.5, by = my + rng() * disp; bolt([mx, my], [bx, by], disp / 2.5, depth - 2, out); }
+  }
+  const segs = []; bolt(a, b, H * .55, 8, segs);
+  const flickers = [0, 160, 330, 700];
+  addFx(1300, (c, t) => {
+    const on = flickers.some(f => t > f && t < f + 110);
+    if (!on) return;
+    const off = vOff();
+    for (const pass of [[22 * S(), "rgba(120,180,255,.18)"], [9 * S(), "rgba(170,215,255,.5)"], [3 * S(), "#ffffff"]]) {
+      c.lineWidth = pass[0]; c.strokeStyle = pass[1]; c.lineCap = "round";
+      c.beginPath(); for (const s of segs) { c.moveTo(s[0][0] - off, s[0][1]); c.lineTo(s[1][0] - off, s[1][1]); } c.stroke();
+    }
+  });
+  for (const f of flickers) setTimeout(() => restartClass($("#flash"), "on"), f);
+  setTimeout(() => restartClass(document.body, "shake"), 120);
+}
+function tsunami(m) {
+  const rng = rng32(m.seed || 1), dir = rng() < .5 ? 1 : -1;
+  const foam = [];
+  addFx(5000, (c, t, k) => {
+    const off = vOff();
+    // wave front travels across the 2-TV wall in the first 70%, then the water drains
+    const pk = Math.min(1, k / .7), front = dir > 0 ? -0.3 * W + ease(pk) * 2.6 * W : 2.3 * W - ease(pk) * 2.6 * W;
+    const drain = k > .7 ? (k - .7) / .3 : 0;
+    const level = H * (.3 + drain * .8);
+    const F = front - off;                       // wave front on this TV (may be off-screen)
+    const surf = x => {                          // water height behind the front: a tall swell near the front
+      const d = Math.max(0, (F - x) * dir) / W;
+      return level - H * .24 * Math.exp(-Math.pow(d / .32, 2)) * (1 - drain) + Math.sin(x / 70 + t / 200) * 12 * S();
+    };
+    const behind = dir > 0 ? -20 : W + 20;
+    const stopX = dir > 0 ? Math.min(F, W + 400) : Math.max(F, -400);
+    if ((stopX - behind) * dir > 0) {
+      c.save();
+      const g = c.createLinearGradient(0, level - H * .45, 0, H);
+      g.addColorStop(0, "rgba(90,210,250,.72)"); g.addColorStop(.4, "rgba(30,140,210,.75)"); g.addColorStop(1, "rgba(4,40,90,.9)");
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(behind, H + 20);
+      const pts = [];
+      for (let i = 0; i <= 48; i++) { const x = behind + (stopX - behind) * i / 48; pts.push([x, surf(x)]); c.lineTo(x, pts[i][1]); }
+      const cy = pts[48][1];
+      if (drain === 0) {   // curling lip that hangs over the front, then the face drops to the floor
+        c.bezierCurveTo(stopX + dir * W * .24, cy - H * .03, stopX + dir * W * .22, cy + H * .26, stopX + dir * W * .07, cy + H * .22);
+        c.quadraticCurveTo(stopX + dir * W * .01, cy + H * .5, stopX + dir * W * .07, H + 20);
+      } else c.lineTo(stopX, H + 20);
+      c.closePath(); c.fill();
+      if (drain === 0) {   // white water rolling over the lip
+        c.strokeStyle = "rgba(240,252,255,.85)"; c.lineWidth = 12 * S(); c.lineCap = "round";
+        c.beginPath(); c.moveTo(stopX - dir * W * .05, surf(stopX - dir * W * .05));
+        c.bezierCurveTo(stopX + dir * W * .24, cy - H * .03, stopX + dir * W * .22, cy + H * .26, stopX + dir * W * .07, cy + H * .22); c.stroke();
+      }
+      // foam along the crest
+      c.strokeStyle = "rgba(235,250,255,.75)"; c.lineWidth = 7 * S(); c.lineCap = "round";
+      c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke();
+      c.restore();
+    }
+    // spray flying off the lip
+    const fx = F;
+    if (fx > -60 && fx < W + 60 && drain === 0) {
+      for (let i = 0; i < 6; i++) foam.push({ x: fx + rand(-30, 30) * S(), y: level - H * .4 + rand(-40, 60) * S(), vx: dir * rand(2, 8) * S(), vy: rand(-3, 1) * S(), life: 50, age: 0, r: rand(6, 18) * S() });
+    }
+    c.fillStyle = "rgba(235,250,255,.85)";
+    for (const f of foam) { f.age++; f.x += f.vx; f.y += f.vy; f.vy += .25 * S(); c.globalAlpha = Math.max(0, 1 - f.age / f.life) * .85; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); }
+    for (let i = foam.length - 1; i >= 0; i--) if (foam[i].age > foam[i].life) foam.splice(i, 1);
+    c.globalAlpha = 1;
+  });
+  setTimeout(() => restartClass(document.body, "shake"), side === "left" ? (dir > 0 ? 600 : 2200) : (dir > 0 ? 2200 : 600));
+  setTimeout(() => bubbleBurst(50, W / 2, H * .8), 2500);
+}
+
+/* ---- 4. gift rain + name in lights ---- */
+const iconCache = {};
+function getIcon(url) {
+  if (!url) return null;
+  if (!iconCache[url]) { const im = new Image(); im.crossOrigin = "anonymous"; im.src = url; iconCache[url] = im; }
+  const im = iconCache[url]; return im.complete && im.naturalWidth ? im : null;
+}
+function drawGiftBox(c, x, y, s, rot) {
+  c.save(); c.translate(x, y); c.rotate(rot);
+  c.fillStyle = "#ff4fa0"; c.fillRect(-s / 2, -s / 2.6, s, s / 1.3);
+  c.fillStyle = "#ffd84a"; c.fillRect(-s / 10, -s / 2.6, s / 5, s / 1.3); c.fillRect(-s / 2, -s / 14, s, s / 7);
+  c.beginPath(); c.ellipse(-s / 6, -s / 2.4, s / 5, s / 9, -.5, 0, 7); c.ellipse(s / 6, -s / 2.4, s / 5, s / 9, .5, 0, 7); c.fill();
+  c.restore();
+}
+function rain(m) {
+  const n = m.n || 20, icon = m.icon;
+  getIcon(icon);
+  const drops = [];
+  for (let i = 0; i < n; i++) drops.push({ x: rand(.03, .97) * W, delay: rand(0, 1600), sp: rand(.55, 1.1), s: rand(50, 95) * S(), rot: rand(-1, 1), vr: rand(-2, 2) });
+  addFx(4200, (c, t) => {
+    const im = getIcon(icon);
+    for (const d of drops) {
+      const tt = (t - d.delay) / 1000;
+      if (tt < 0) continue;
+      const y = -d.s + tt * tt * H * .5 * d.sp + tt * H * .25;
+      if (y > H + d.s) continue;
+      const r = d.rot + d.vr * tt;
+      if (im) { c.save(); c.translate(d.x, y); c.rotate(r); c.drawImage(im, -d.s / 2, -d.s / 2, d.s, d.s); c.restore(); }
+      else drawGiftBox(c, d.x, y, d.s, r);
+    }
+  });
+}
+function lights(m) {
+  const el = $("#lights");
+  // across two TVs: left shows the name, right shows what they sent (one TV alone shows both)
+  const two = !!m.both;
+  const name = m.user || "Someone", what = (m.verb || "sent") + (m.gift ? " " + m.gift : "");
+  el.querySelector(".l1").textContent = two && side === "right" ? (m.gift || "GIFT").toUpperCase() : name;
+  el.querySelector(".what").textContent = two && side === "right" ? "from " + name : what;
+  const combo = el.querySelector(".combo"), cnt = m.count || 1;
+  combo.textContent = cnt > 1 ? "x1" : "";
+  restartClass(el, "show");
+  if (cnt > 1) { const t0 = performance.now(); const tick = () => { const k = Math.min(1, (performance.now() - t0) / 1100); combo.textContent = "x" + Math.max(1, Math.round(ease(k) * cnt)); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+  sparks(W / 2, H / 2, 80, ["#ffd84a", "#fff6c4", "#ff9d2e", "#ff4fa0"]);
+}
+
+/* ---------------- banner (small gifts) ---------------- */
 function setGlow(c) { document.documentElement.style.setProperty("--glow", c); }
 let bannerTimer = 0;
 function showBanner(m) {
@@ -163,52 +378,63 @@ function showBanner(m) {
   banner.classList.add("show"); clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => banner.classList.remove("show"), m.hold || 3500);
 }
-function flyIcon(src, from, to, ms) {
-  const el = document.createElement("div"); el.className = "flyer" + (src ? "" : " bubble");
-  if (src) el.style.backgroundImage = `url("${src}")`;
-  document.body.append(el);
-  const sz = innerHeight * .26;
-  const anim = el.animate([
-    { left: (from.x * W - sz / 2) + "px", top: (from.y * H - sz / 2) + "px", transform: "rotate(0) scale(.6)" },
-    { left: (to.x * W - sz / 2) + "px", top: (to.y * H - sz / 2) + "px", transform: "rotate(540deg) scale(1.15)" }],
-    { duration: ms, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" });
-  anim.onfinish = () => el.remove();
-}
-function bigText(l1, l2) { const b = $("#big"); b.querySelector(".l1").textContent = l1; b.querySelector(".l2").textContent = l2 || ""; restartClass(b, "show"); }
-function react(tier) { // octopus reacts: tentacles flail (second video) + glow + bubbles
-  startFlail([0, 1800, 2600, 3800, 5200][tier]);
-  restartClass($("#glow"), "on");
-  bubbleBurst([0, 10, 22, 40, 70][tier]);
-}
+
+/* ---------------- gifts -> effects ---------------- */
+const FX = {
+  fish: m => swim({ ...m, kind: "fish" }), shark: m => swim({ ...m, kind: "shark" }), tentacle: m => swim({ ...m, kind: "tentacle" }),
+  ink, crack, lightning, tsunami, rain: m => rain({ ...m, n: m.n || 25 }), lights,
+};
+function runFx(name, m) { const f = FX[name]; if (f) f(m); }
 function gift(m) {
   if (m.color) setGlow(m.color);
-  const tier = m.tier || 1, cx = OCTO.x * W, cy = OCTO.y * H;
-  if (m.part === "launch") {
-    const out = side === "left" ? { x: 1.3, y: .35 } : { x: -.3, y: .35 };
-    flyIcon(m.icon, { x: OCTO.x, y: OCTO.y }, out, 900); react(2);
-    return;
-  }
-  if (m.part === "catch") {
-    const inn = side === "left" ? { x: 1.3, y: .35 } : { x: -.3, y: .35 };
-    flyIcon(m.icon, inn, { x: OCTO.x, y: OCTO.y }, 900);
-    setTimeout(() => { burst(cx, cy, 130, { max: 15 }); restartClass($("#flash"), "on"); restartClass(document.body, "shake"); react(4); fireworks(5); }, 880);
-    if (m.showBanner !== false) setTimeout(() => showBanner(m), 900);
-    return;
-  }
-  if (m.showBanner !== false) showBanner(m);
-  react(tier);
-  if (tier === 2) burst(cx, cy, 50);
-  else if (tier === 3) { restartClass($("#flash"), "on"); burst(cx, cy, 100, { max: 14 }); fireworks(3); }
-  else if (tier >= 4) { restartClass($("#flash"), "on"); restartClass(document.body, "shake"); burst(cx, cy, 140, { max: 16 }); fireworks(7);
-    bigText(m.user || "WOW", (m.gift || "") + ((m.count || 1) > 1 ? " x" + m.count : "")); }
+  const tier = m.tier || 1, rng = rng32(m.seed || Date.now());
+  const pick = a => a[Math.floor(rng() * a.length)];
+  if (m.fx) { (m.fx.split ? m.fx.split("+") : m.fx).forEach(n => runFx(n.trim(), m)); if (!m.fx.includes("lights")) showBanner(m); return; }
+  if (tier === 1) { showBanner(m); rain({ ...m, n: 6 }); bubbleBurst(10); }
+  else if (tier === 2) { showBanner(m); rain({ ...m, n: 16 }); swim({ ...m, kind: "fish" }); }
+  else if (tier === 3) { lights(m); rain({ ...m, n: 22 }); runFx(pick(["shark", "ink", "lightning", "tentacle"]), m); }
+  else { lights(m); rain({ ...m, n: 40 }); const big = pick(["tsunami", "tentacle"]); runFx(big, m);
+    setTimeout(() => crack(m), big === "tsunami" ? 2600 : 2200); setTimeout(() => lightning({ ...m, seed: (m.seed || 1) + 5 }), 3600); }
 }
 
-function diag() {
-  const v = e => ({ ready: e.readyState, paused: e.paused, t: +e.currentTime.toFixed(2), err: e.error ? e.error.code : null, w: e.videoWidth });
-  let caf = null;
-  try { const pm = window.__rc && window.__rc.getPlayerManager(); caf = { state: window.__cafState, player: pm && pm.getPlayerState(), t: pm && +pm.getCurrentTimeSec().toFixed(2) }; } catch (e) { caf = String(e); }
-  return { caf, scene: v(scene), frameAvg: Math.round(frameAvg), win: [innerWidth, innerHeight, devicePixelRatio], ua: navigator.userAgent };
+/* ---------------- main loop ---------------- */
+let last = performance.now(), frameAvg = 16;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  frameAvg = frameAvg * 0.97 + dt * 1000 * 0.03;
+  ctx.clearRect(0, 0, W, H);
+  // bubbles
+  if (Math.random() < dt * 4.5 * ambient) addBubble(VENTS[(Math.random() * VENTS.length) | 0] * W + rand(-W * .03, W * .03), H + 20, Math.random() < .25);
+  if (Math.random() < dt * 1.2 * ambient) addBubble(OCTO.x * W + rand(-W * .05, W * .05), OCTO.y * H + rand(0, H * .1), false);
+  const surface = H * 0.03;
+  bubbles = bubbles.filter(b => {
+    b.y += b.vy * dt; b.ph += dt * b.wob * 2.2;
+    const x = b.x + Math.sin(b.ph) * b.amp;
+    if (b.y < surface) return false;
+    ctx.globalAlpha = 0.9 * Math.min(1, (b.y - surface) / (H * .08));
+    ctx.drawImage(BUB, x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+    return true;
+  });
+  ctx.globalAlpha = 1;
+  // effects
+  effects = effects.filter(e => {
+    const t = now - e.t0; if (t < 0) return true;
+    if (t > e.dur) return false;
+    try { e.draw(ctx, t, t / e.dur); } catch (err) { console.error(err); return false; }
+    ctx.globalAlpha = 1;
+    return true;
+  });
+  // sparks
+  parts = parts.filter(p => p.age < p.life);
+  for (const p of parts) { p.age++; p.vy += p.g; p.x += p.vx; p.y += p.vy; p.vx *= 0.985;
+    ctx.globalAlpha = 1 - p.age / p.life; ctx.fillStyle = p.col; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
 }
+requestAnimationFrame(frame);
+
+/* ---------------- messages ---------------- */
+function diag() { return { effects: effects.length, bubbles: bubbles.length, frameAvg: Math.round(frameAvg), side, win: [innerWidth, innerHeight, devicePixelRatio] }; }
 function handle(m, senderId) {
   if (typeof m === "string") { try { m = JSON.parse(m); } catch { return; } }
   switch (m.type) {
@@ -221,18 +447,16 @@ function handle(m, senderId) {
       dbg.textContent = "side: " + side;
       break;
     case "gift": gift(m); break;
+    case "fx": runFx(m.name, m); break;
     case "banner": showBanner(m); break;
-    case "bigtext": bigText(m.l1, m.l2); break;
     case "bubbles": bubbleBurst(m.n || 40); break;
-    case "fireworks": fireworks(m.n || 5); break;
     case "shake": restartClass(document.body, "shake"); break;
     case "flash": restartClass($("#flash"), "on"); break;
-    case "excite": react(m.tier || 3); break;
   }
 }
 setGlow("#4ac8ff");
 
-/* ================= Cast receiver ================= */
+/* ---------------- Cast receiver ---------------- */
 const PREVIEW = new URLSearchParams(location.search).has("preview");
 if (!PREVIEW && window.cast && cast.framework) {
   const rc = cast.framework.CastReceiverContext.getInstance();
@@ -241,35 +465,13 @@ if (!PREVIEW && window.cast && cast.framework) {
   const opts = new cast.framework.CastReceiverOptions();
   opts.disableIdleTimeout = true;
   opts.maxInactivity = 3600;
+  opts.skipPlayersLoad = true;
   rc.start(opts);
-  // play the scene through Cast's player, repeating forever
-  usePlain = false;
-  document.body.classList.add("caf");
-  const pm = rc.getPlayerManager();
-  const M = cast.framework.messages;
-  window.__cafState = "starting";
-  function loadScene() {
-    const req = new M.LoadRequestData();
-    req.media = new M.MediaInformation();
-    req.media.contentId = new URL("scene_long.mp4", location.href).href;
-    req.media.contentUrl = req.media.contentId;
-    req.media.contentType = "video/mp4";
-    req.media.streamType = M.StreamType.BUFFERED;
-    req.autoplay = true;
-    pm.load(req).then(() => { window.__cafState = "loaded"; $("#still").style.visibility = "hidden"; })
-      .catch(e => { window.__cafState = "load failed: " + JSON.stringify(e); });
-  }
-  pm.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, () => setTimeout(loadScene, 50));
-  pm.addEventListener(cast.framework.events.EventType.ERROR, e => { window.__cafState = "error: " + (e.detailedErrorCode || e.reason || ""); });
-  rc.addEventListener(cast.framework.system.EventType.READY, () => setTimeout(loadScene, 300));
 } else {
-  kick(scene);
   const q = new URLSearchParams(location.search); side = q.get("side") || "left";
-  const demo = { user: "TestViewer", gift: "Rose", icon: "", count: 5 };
+  const demo = { user: "TestViewer", gift: "Galaxy", icon: "", count: 25 };
   addEventListener("keydown", e => {
-    if ("1234".includes(e.key)) handle({ type: "gift", ...demo, tier: +e.key });
-    if (e.key === "l") handle({ type: "gift", ...demo, part: "launch" });
-    if (e.key === "c") handle({ type: "gift", ...demo, tier: 4, part: "catch" });
+    if ("1234".includes(e.key)) handle({ type: "gift", ...demo, tier: +e.key, seed: Date.now() });
   });
   window.handle = handle;
 }
