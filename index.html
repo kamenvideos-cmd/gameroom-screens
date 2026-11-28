@@ -39,6 +39,27 @@
   #lights .l2 { font-size: 6.5vh; color: #7fe3ff; margin-top: 1vh; text-shadow: 0 0 2vh #4ac8ff; }
   #lights .combo { display: inline-block; color: #ff4fa0; font-size: 7vh; margin-left: 2vh; text-shadow: 0 0 2vh #ff4fa0; }
   @keyframes blink { 0% { filter: drop-shadow(0 0 1.5vh rgba(255,216,74,.9)) brightness(1.15) } 100% { filter: drop-shadow(0 0 .6vh rgba(255,216,74,.5)) brightness(.95) } }
+  /* reset countdown from the game (sent by the BallPit panel) */
+  #count { position: absolute; left: 50%; top: 4vh; transform: translate(-50%, -40vh); transition: transform .5s cubic-bezier(.3,1.4,.5,1);
+    text-align: center; padding: 2vh 5vh 2.4vh; border-radius: 3vh; background: rgba(30,4,8,.88); border: .5vh solid #ff4a3d;
+    box-shadow: 0 0 5vh rgba(255,74,61,.6); color: #fff; white-space: nowrap; pointer-events: none; }
+  #count.show { transform: translate(-50%, 0); }
+  #count .big { font-size: 13vh; line-height: 1; color: #ff4a3d; text-shadow: 0 0 3vh rgba(255,74,61,.9); }
+  #count .big small { font-size: 6vh; color: #fff; display: block; letter-spacing: .4vh; text-shadow: none; }
+  #count .save { margin-top: 1.2vh; font-size: 4.2vh; color: #7dffa0; display: flex; align-items: center; justify-content: center; gap: 1.4vh; }
+  #count .save img { width: 7vh; height: 7vh; object-fit: contain; }
+  #count.hurry { animation: hurry .5s ease-in-out infinite alternate; }
+  @keyframes hurry { 0% { transform: translate(-50%,0) scale(1) } 100% { transform: translate(-50%,0) scale(1.08) } }
+  #count.delay { border-color: #ff9d2e; box-shadow: 0 0 5vh rgba(255,157,46,.6); }
+  #count.delay .big { color: #ff9d2e; text-shadow: 0 0 3vh rgba(255,157,46,.9); }
+  #redge { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 18vh 4vh rgba(255,30,30,.85); }
+  #redge.on { animation: redge 1s ease-in-out infinite; }
+  @keyframes redge { 0%,100% { opacity: .15 } 50% { opacity: .9 } }
+  #counter { position: absolute; left: 2vh; bottom: 2vh; padding: 1vh 2.4vh; border-radius: 99vh; background: rgba(2,20,38,.8);
+    border: .3vh solid #4ac8ff; color: #fff; font-size: 3.4vh; display: none; }
+  #lights.red { box-shadow: 0 0 6vh rgba(255,74,61,.6), inset 0 0 4vh rgba(255,74,61,.3); }
+  #lights.red .l1 { background: linear-gradient(#ffd0c9, #ff4a3d 60%, #b5121b); -webkit-background-clip: text; background-clip: text; }
+  #lights.green .l1 { background: linear-gradient(#eafff0, #5ad47a 60%, #1f8f45); -webkit-background-clip: text; background-clip: text; }
   #dbg { position: absolute; left: 1vh; top: 1vh; color: #fffa; font: 2.4vh monospace; display: none; text-shadow: 0 0 .5vh #000; }
 </style>
 </head>
@@ -48,6 +69,9 @@
 <div id="flash"></div>
 <div id="lights"><div class="l1"></div><div class="l2"><span class="what"></span><span class="combo"></span></div></div>
 <div id="banner"><span class="txt"></span><img class="gift" alt=""></div>
+<div id="redge"></div>
+<div id="count"><div class="big"></div><div class="save"><span class="t1">SEND</span><img alt=""><span class="t2"></span></div></div>
+<div id="counter"></div>
 <div id="dbg"></div>
 <script>
 "use strict";
@@ -357,9 +381,10 @@ function lights(m) {
   // across two TVs: left shows the name, right shows what they sent (one TV alone shows both)
   const two = !!m.both;
   const name = m.user || "Someone", what = (m.verb || "sent") + (m.gift ? " " + m.gift : "");
-  el.querySelector(".l1").textContent = two && side === "right" ? (m.gift || "GIFT").toUpperCase() : name;
-  el.querySelector(".what").textContent = two && side === "right" ? "from " + name : what;
-  const combo = el.querySelector(".combo"), cnt = m.count || 1;
+  el.querySelector(".l1").textContent = m.l1 ? (two && side === "right" && m.r1 ? m.r1 : m.l1) : two && side === "right" ? (m.gift || "GIFT").toUpperCase() : name;
+  el.querySelector(".what").textContent = m.l2 ? (two && side === "right" && m.r2 ? m.r2 : m.l2) : two && side === "right" ? "from " + name : what;
+  el.classList.toggle("red", m.tone === "red"); el.classList.toggle("green", m.tone === "green");
+  const combo = el.querySelector(".combo"), cnt = m.l1 ? 1 : (m.count || 1);
   combo.textContent = cnt > 1 ? "x1" : "";
   restartClass(el, "show");
   if (cnt > 1) { const t0 = performance.now(); const tick = () => { const k = Math.min(1, (performance.now() - t0) / 1100); combo.textContent = "x" + Math.max(1, Math.round(ease(k) * cnt)); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
@@ -380,7 +405,46 @@ function showBanner(m) {
 }
 
 /* ---------------- gifts -> effects ---------------- */
+/* ---- game reset countdown + saved / reset moments ---- */
+function countdown(m) {
+  const el = $("#count"), edge = $("#redge");
+  const counterEl = $("#counter");
+  counterEl.style.display = m.show_counter && m.counter ? "block" : "none";
+  counterEl.textContent = m.counter || "";
+  if (!m.phase || m.phase === "none") { el.classList.remove("show", "hurry"); edge.classList.remove("on"); return; }
+  const s = Math.max(0, m.secs | 0);
+  const big = el.querySelector(".big");
+  el.classList.toggle("delay", m.phase === "delay");
+  if (m.phase === "count") {
+    big.innerHTML = "<small>RESET IN</small>" + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  } else {
+    big.innerHTML = "<small>STREAM DELAY</small>" + s;
+  }
+  const sv = el.querySelector(".save");
+  sv.style.display = m.save_gift ? "flex" : "none";
+  sv.querySelector(".t2").textContent = (m.save_gift || "").toUpperCase() + " TO SAVE!";
+  const im = sv.querySelector("img"); if (m.save_icon) { im.src = m.save_icon; im.style.display = ""; } else im.style.display = "none";
+  el.classList.add("show");
+  const hurry = m.phase === "delay" || s <= 10;
+  el.classList.toggle("hurry", hurry);
+  edge.classList.toggle("on", hurry);
+  if (hurry && s > 0) sparks(W / 2, H * .15, 12, ["#ff4a3d", "#ffd84a"]);
+}
+function saved(m) {
+  countdown({ phase: "none", counter: $("#counter").textContent, show_counter: $("#counter").style.display === "block" });
+  lights({ ...m, l1: "SAVED!", l2: "by " + (m.user || "someone") + (m.saves ? "   ·   SAVE #" + m.saves : ""),
+           r1: m.saves ? "SAVE #" + m.saves : "SAVED!", r2: "thanks " + (m.user || "someone") + "!", tone: "green" });
+  tsunami(m);
+  sparks(W / 2, H / 2, 120, ["#5ad47a", "#eafff0", "#ffd84a", "#7dffa0"]);
+}
+function resetBoom(m) {
+  countdown({ phase: "none" });
+  lights({ ...m, l1: "RESET!", l2: "back to the start", r1: "RESET!", r2: "back to the start", tone: "red" });
+  crack(m); ink({ ...m, seed: (m.seed || 1) + 3 }); setTimeout(() => lightning(m), 400);
+}
+
 const FX = {
+  saved, reset: resetBoom,
   fish: m => swim({ ...m, kind: "fish" }), shark: m => swim({ ...m, kind: "shark" }), tentacle: m => swim({ ...m, kind: "tentacle" }),
   ink, crack, lightning, tsunami, rain: m => rain({ ...m, n: m.n || 25 }), lights,
 };
@@ -389,7 +453,7 @@ function gift(m) {
   if (m.color) setGlow(m.color);
   const tier = m.tier || 1, rng = rng32(m.seed || Date.now());
   const pick = a => a[Math.floor(rng() * a.length)];
-  if (m.fx) { (m.fx.split ? m.fx.split("+") : m.fx).forEach(n => runFx(n.trim(), m)); if (!m.fx.includes("lights")) showBanner(m); return; }
+  if (m.fx) { (m.fx.split ? m.fx.split("+") : m.fx).forEach(n => runFx(n.trim(), m)); if (!/lights|saved|reset/.test(String(m.fx))) showBanner(m); return; }
   if (tier === 1) { showBanner(m); rain({ ...m, n: 6 }); bubbleBurst(10); }
   else if (tier === 2) { showBanner(m); rain({ ...m, n: 16 }); swim({ ...m, kind: "fish" }); }
   else if (tier === 3) { lights(m); rain({ ...m, n: 22 }); runFx(pick(["shark", "ink", "lightning", "tentacle"]), m); }
@@ -448,6 +512,7 @@ function handle(m, senderId) {
       break;
     case "gift": gift(m); break;
     case "fx": runFx(m.name, m); break;
+    case "countdown": countdown(m); break;
     case "banner": showBanner(m); break;
     case "bubbles": bubbleBurst(m.n || 40); break;
     case "shake": restartClass(document.body, "shake"); break;
