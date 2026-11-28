@@ -82,12 +82,14 @@
   #rv .by { top: 91%; font-size: 7vh; color: #ff6b6b; -webkit-text-stroke: .8vh #171022; paint-order: stroke fill; filter: drop-shadow(0 .8vh 0 #171022); }
   #rv .note { position: absolute; right: 4%; bottom: 5%; font-size: 4.2vh; color: #fff; -webkit-text-stroke: .5vh #171022; paint-order: stroke fill; }
   /* SAVE: bubbles rise and the timer screen melts away from the bottom up, showing the logo again */
-  body.saving #rv { display: block; z-index: 4; -webkit-mask-image: linear-gradient(to top, transparent 0%, transparent 44%, #000 50%, #000 100%);
-    -webkit-mask-size: 100% 200%; -webkit-mask-repeat: no-repeat; animation: rvWipe 2.6s cubic-bezier(.45,.05,.55,.95) forwards; }
+  /* light version for the TVs: the timer screen just slides up and away (a moving layer is cheap; masks were too heavy) */
+  body.saving #rv { display: block; z-index: 4; will-change: transform; animation: rvWipe 1.9s cubic-bezier(.45,.05,.55,.95) .5s both; }
+  body.saving #rv::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 22vh;
+    background: linear-gradient(#0b0814, rgba(11,8,20,0)); }
   body.saving #rv::before { animation: none; opacity: 0; transition: opacity .3s; }
   body.saving #fx { z-index: 5; }
   body.saving #rv .lbl, body.saving #rv .by { color: #7dffa0; }
-  @keyframes rvWipe { 0%, 18% { -webkit-mask-position: 0 0; } 100% { -webkit-mask-position: 0 100%; } }
+  @keyframes rvWipe { from { transform: translateY(0); } to { transform: translateY(-125%); } }
   #dbg { position: absolute; left: 1vh; top: 1vh; color: #fffa; font: 2.4vh monospace; display: none; text-shadow: 0 0 .5vh #000; }
 </style>
 </head>
@@ -501,7 +503,7 @@ const nameOf = n => { const t = String(n || "").trim().toUpperCase(); return t =
 let saveTimer = 0;
 function saveBubbles() {
   // a dense sheet of bubbles rising fast from the bottom edge, riding just ahead of the wipe
-  for (let i = 0; i < 170; i++) setTimeout(() => {
+  for (let i = 0; i < 70; i++) setTimeout(() => {
     const r = (Math.random() < .3 ? rand(9, 22) : rand(3, 10)) * S();
     bubbles.push({ x: rand(-.02, 1.02) * W, y: H + rand(10, 60) * S(), r, vy: -rand(420, 760) * S(),
                    ph: rand(0, 6.28), wob: rand(.8, 1.8), amp: rand(4, 12) * S() });
