@@ -85,7 +85,7 @@
 </style>
 </head>
 <body>
-<div id="stage"><img id="still" src="omizu.webp" alt=""></div>
+<div id="stage"><img id="still" src="logo-anim.webp" alt="" onerror="this.onerror=null;this.src='omizu.webp'"></div>
 <canvas id="fx"></canvas>
 <div id="flash"></div>
 <div id="lights"><div class="l1"></div><div class="l2"><span class="what"></span><span class="combo"></span></div></div>
@@ -450,7 +450,11 @@ function countdown(m) {
   rv.querySelector(".lbl").textContent = m.label || "SAVE?";
   const now = performance.now(), shown = rvLeft(now);
   // game shows ceil(remaining): when it says s, the real time left is a bit under s
-  if (rvClock.phase !== m.phase || Math.abs(shown - (s - .5)) > .9) rvClock.endAt = now + (s - .15) * 1000;
+  if (m.left_ms != null) {
+    // the panel worked out exactly when the game's timer ends: follow that (small corrections only when needed)
+    const target = now + Math.max(0, m.left_ms);
+    if (rvClock.phase !== m.phase || Math.abs(rvClock.endAt - target) > 180) rvClock.endAt = target;
+  } else if (rvClock.phase !== m.phase || Math.abs(shown - (s - .5)) > .9) rvClock.endAt = now + (s - .15) * 1000;
   rvClock.phase = m.phase;
   rvTick();
   const by = (m.by || "").trim().toUpperCase();
