@@ -62,10 +62,14 @@ let glReady = false, prog, U = {};
 
 const VS = `attribute vec2 a; varying vec2 vUv;
 void main(){ vUv = vec2(a.x*.5+.5, .5-a.y*.5); gl_Position = vec4(a,0.,1.); }`;
-const FS = `precision mediump float;
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
 varying vec2 vUv;
 uniform sampler2D uImg, uFlow;
-uniform float uTime, uExcite, uGlow;
+uniform float uTime, uExcite, uGlow, uNoLight;
 uniform vec2 uCover;                 // scale for cover-fit
 uniform vec3 uGlowCol;
 uniform vec4 uT0, uT1, uT2, uT3;     // base.x, base.y (px), amp, phase
@@ -109,6 +113,7 @@ void main(){
   q += top * vec2(sin(uv.y * 70.0 + uTime * 1.4) * 2.2 + sin(uv.x * 23.0 - uTime * 0.8) * 1.6,
                   sin(uv.x * 41.0 + uTime * 1.1) * 1.8 + sin(uv.x * 13.0 - uTime * 0.6) * 1.2);
   vec3 col = texture2D(uImg, clamp(q / IMG, 0.0, 1.0)).rgb;
+  if (uNoLight > 0.5) { gl_FragColor = vec4(col, 1.0); return; }
 
   // sun shimmering through the surface (caustic light), strongest at the top
   vec2 cp = vec2(uv.x * (IMG.x / IMG.y), uv.y * 2.2) * 5.0;
@@ -158,7 +163,7 @@ async function initGL() {
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ["uImg", "uFlow", "uTime", "uExcite", "uGlow", "uCover", "uGlowCol", "uT0", "uT1", "uT2", "uT3", "uS"]) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ["uImg", "uFlow", "uTime", "uExcite", "uGlow", "uNoLight", "uCover", "uGlowCol", "uT0", "uT1", "uT2", "uT3", "uS"]) U[n] = gl.getUniformLocation(prog, n);
     texture(img, 0); texture(flow, 1);
     gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uFlow, 1);
     TENT.forEach((t, i) => gl.uniform4f(U["uT" + i], t.base[0], t.base[1], t.amp, t.phase));
@@ -220,7 +225,7 @@ let last = performance.now(), ambient = 1, frameAvg = 16, tStart = performance.n
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frameAvg = frameAvg * 0.97 + (dt * 1000) * 0.03;
-  const time = (now - tStart) / 1000;
+  const time = ((now - tStart) / 1000) % 900;   // keep it small: low-precision TV GPUs choke on big numbers
   excite *= Math.pow(0.55, dt); glow *= Math.pow(0.35, dt);
 
   if (glReady) {
@@ -317,9 +322,39 @@ function gift(m) {
     bigText(m.user || "WOW", (m.gift || "") + ((m.count || 1) > 1 ? " x" + m.count : "")); }
 }
 
-function handle(m) {
+// ask the TV what its GPU is doing: renders the right tentacle at two moments and measures how much it changed
+function diag() {
+  const out = { glReady, renderScale, frameAvg: Math.round(frameAvg), canvas: gl ? [gl.canvas.width, gl.canvas.height] : null,
+    win: [innerWidth, innerHeight, devicePixelRatio], ua: navigator.userAgent };
+  if (!gl) return out;
+  const dbgInfo = gl.getExtension("WEBGL_debug_renderer_info");
+  out.renderer = dbgInfo ? gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), mp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
+  out.highp = hp ? [hp.rangeMin, hp.rangeMax, hp.precision] : null;
+  out.mediump = mp ? [mp.rangeMin, mp.rangeMax, mp.precision] : null;
+  if (!glReady) return out;
+  const c = gl.canvas, w = c.width, h = c.height;
+  // right tentacle region and a top-water region, in canvas pixels (y from bottom for readPixels)
+  const box = (x0, y0, x1, y1) => [Math.round(x0 * w), Math.round((1 - y1) * h), Math.round((x1 - x0) * w), Math.round((y1 - y0) * h)];
+  const regions = { tentacle: box(0.55, 0.12, 0.69, 0.48), water: box(0.0, 0.0, 0.3, 0.2) };
+  const shot = (t, ex, r) => { gl.viewport(0, 0, w, h); gl.uniform1f(U.uTime, t); gl.uniform1f(U.uExcite, ex); gl.uniform1f(U.uGlow, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const px = new Uint8Array(r[2] * r[3] * 4); gl.readPixels(r[0], r[1], r[2], r[3], gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+  const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return +(s / (a.length / 4)).toFixed(2); };
+  gl.uniform1f(U.uNoLight, 1);   // measure only the picture moving, not the light effects
+  for (const [k, r] of Object.entries(regions)) {
+    out[k] = { calm: diff(shot(0.6, 0, r), shot(2.3, 0, r)), flail: diff(shot(0.6, 2.4, r), shot(2.3, 2.4, r)) };
+  }
+  gl.uniform1f(U.uNoLight, 0);
+  return out;
+}
+
+function handle(m, senderId) {
   if (typeof m === "string") { try { m = JSON.parse(m); } catch { return; } }
   switch (m.type) {
+    case "diag":
+      try { const d = diag(); if (senderId && window.__rc) window.__rc.sendCustomMessage(NS, senderId, { type: "diag", ...d }); else console.log(d); }
+      catch (e) { if (senderId && window.__rc) window.__rc.sendCustomMessage(NS, senderId, { type: "diag", error: String(e) }); }
+      break;
     case "config":
       if (m.side) side = m.side;
       if (m.color) setGlow(m.color);
@@ -343,7 +378,8 @@ setGlow("#4ac8ff");
 const PREVIEW = new URLSearchParams(location.search).has("preview");
 if (!PREVIEW && window.cast && cast.framework) {
   const rc = cast.framework.CastReceiverContext.getInstance();
-  rc.addCustomMessageListener(NS, ev => handle(ev.data));
+  window.__rc = rc;
+  rc.addCustomMessageListener(NS, ev => handle(ev.data, ev.senderId));
   const opts = new cast.framework.CastReceiverOptions();
   opts.disableIdleTimeout = true;
   opts.maxInactivity = 3600;
