@@ -517,7 +517,15 @@ const AQ_KINDS = [
   { f: "F1", face: -1, size: .16, n: 3, sp: 60 }, { f: "F2", face: 1, size: .22, n: 1, sp: 38 },
   { f: "F3", face: -1, size: .15, n: 3, sp: 95 }, { f: "F4", face: -1, size: .17, n: 2, sp: 40, tall: true },
   { f: "F5", face: 1, size: .15, n: 1, sp: 35 },  { f: "F6", face: -1, size: .16, n: 2, sp: 42 },
-  { f: "F7", face: 1, size: .17, n: 2, sp: 34 },  { f: "F11", face: -1, size: .30, n: 1, sp: 26, slow: true },
+  { f: "F7", face: 1, size: .17, n: 2, sp: 34 },
+  // sharks
+  { f: "S3", face: -1, size: .42, n: 1, sp: 48, big: true }, { f: "S7", face: -1, size: .38, n: 1, sp: 55, big: true },
+  { f: "S14", face: -1, size: .40, n: 1, sp: 52, big: true }, { f: "S15", face: 1, size: .38, n: 1, sp: 50, big: true },
+  // sea dinosaurs (rot levels out pictures drawn at an angle)
+  { f: "D1", face: -1, size: .85, n: 1, sp: 40, big: true, deep: true },                  // megalodon
+  { f: "D10", face: 1, size: .70, n: 1, sp: 36, big: true, rot: -.2 },                    // mosasaurus
+  { f: "D6", face: -1, size: .62, n: 1, sp: 30, big: true },                              // elasmosaurus
+  { f: "D5", face: 1, size: .62, n: 1, sp: 38, big: true, rot: -.55 },                    // liopleurodon
 ];
 const AQ = { built: "", fish: [], snow: [], img: {} };
 for (const k of AQ_KINDS) { const im = new Image(); im.src = "aq/" + k.f + ".webp"; AQ.img[k.f] = im; }
@@ -533,11 +541,16 @@ function aqBuild() {
   if (!sh) { sh = document.createElement("div"); sh.id = "aqshade"; $("#stage").append(sh); }
   // a little darker + bluer so the camera doesn't blow out; deeper at the bottom edges
   sh.style.cssText = "position:absolute;inset:0;background:linear-gradient(rgba(0,25,45,.22),rgba(0,18,34,.38)),radial-gradient(ellipse at 50% 40%,rgba(0,0,0,0) 45%,rgba(0,8,18,.45) 100%);";
+  // artist credit for the sea-reptile pictures (their licences ask for it) - tiny + faint, right TV only
+  let cr = $("#aqcredit");
+  if (!cr) { cr = document.createElement("div"); cr.id = "aqcredit"; $("#stage").append(cr); }
+  cr.textContent = "Sea reptile art: Macrophyseter, DiBgd (CC BY-SA 4.0), Cody Lake (CC BY 4.0) · Wikimedia Commons";
+  cr.style.cssText = "position:absolute;right:1.2vh;bottom:.8vh;font:1.5vh Arial,sans-serif;color:#fff;opacity:.3;" + (side === "right" ? "" : "display:none;");
   const WW = 2 * W;
   AQ.fish = []; let i = 0;
   for (const k of AQ_KINDS) for (let j = 0; j < k.n; j++, i++) {
-    const r = aqHash(700 + i), depth = .65 + r() * .35;           // smaller + fainter = further away
-    AQ.fish.push({ k, depth, y: H * (.12 + r() * (k.slow ? .35 : .55)), dir: r() < .5 ? 1 : -1, x0: r() * 50000,
+    const r = aqHash(700 + i), depth = k.big ? .8 + r() * .2 : .65 + r() * .35;   // smaller + fainter = further away
+    AQ.fish.push({ k, depth, y: H * (k.big ? .2 + r() * .3 : .12 + r() * .55), dir: r() < .5 ? 1 : -1, x0: r() * 50000,
                    v: k.sp * (.8 + r() * .4) * depth * S(), bob: r() * 6.28, amp: (8 + r() * 18) * S(), wag: 1.6 + r() * 1.2 });
   }
   AQ.fish.sort((a, b) => a.depth - b.depth);
@@ -545,9 +558,10 @@ function aqBuild() {
   for (let s = 0; s < 70; s++) { const r = aqHash(2000 + s); AQ.snow.push({ x: r() * W, y: r() * H, z: .3 + r() * .7, ph: r() * 6.28 }); }
 }
 // draw a fish picture in vertical strips that sway, so the body bends and the tail swishes
-function aqFish(c, im, x, y, w, h, dir, face, t, wag, amp) {
+function aqFish(c, im, x, y, w, h, dir, face, t, wag, amp, rot) {
   const strips = 7, iw = im.naturalWidth, ih = im.naturalHeight, sw = iw / strips;
   c.save(); c.translate(x, y); c.scale(dir * face, 1);         // picture's own head side stays the head
+  if (rot) c.rotate(rot);                                       // in the picture's own frame
   for (let s = 0; s < strips; s++) {
     // u = 0 at the head, 1 at the tail (head is on the picture's "face" side)
     const u = face > 0 ? 1 - (s + .5) / strips : (s + .5) / strips;
@@ -574,7 +588,7 @@ function aqDraw(c) {
     if (x < -w || x > W + w) continue;
     const y = f.y + Math.sin(t * .45 + f.bob) * f.amp;
     c.globalAlpha = .55 + .45 * f.depth;
-    aqFish(c, im, x, y, w, h, f.dir, f.k.face, t + f.bob, f.k.slow ? .6 : f.wag, (f.k.slow ? .02 : .045) * h);
+    aqFish(c, im, x, y, w, h, f.dir, f.k.face, t + f.bob, f.k.big ? .7 : f.wag, (f.k.big ? .03 : .045) * h, f.k.rot);
   }
   c.globalAlpha = 1;
 }
@@ -647,7 +661,7 @@ setGlow("#4ac8ff");
 function setScene(s) {
   scene = s === "logo" ? "logo" : "aquarium";
   $("#still").style.display = scene === "logo" ? "" : "none";
-  for (const id of ["#aqbg", "#aqshade"]) { const e = $(id); if (e) e.style.display = scene === "logo" ? "none" : ""; }
+  for (const id of ["#aqbg", "#aqshade", "#aqcredit"]) { const e = $(id); if (e) e.style.display = scene === "logo" ? "none" : ""; }
   AQ.built = "";
 }
 setScene("aquarium");
