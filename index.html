@@ -10,6 +10,11 @@
   #stage { position: absolute; inset: 0; }
   #stage img, #stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #flail { opacity: 0; transition: opacity .45s; }
+  cast-media-player { position: absolute; inset: 0; display: none;
+    --splash-image: none; --logo-image: none; --background-image: none; --watermark-image: none;
+    --progress-color: transparent; --theme-hue: 195; --playback-logo-image: none; }
+  body.caf cast-media-player { display: block; }
+  body.caf #scene, body.caf #flail { display: none; }
   #flail.on { opacity: 1; }
   #glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
     background: radial-gradient(ellipse 30% 40% at 50% 42%, var(--glow, #4ac8ff), transparent 70%); }
@@ -42,8 +47,10 @@
 <div id="stage">
   <img id="still" src="omizu.webp" alt="">
   <!-- the animation is pre-rendered (art/render_scene.py): calm loop + flailing loop for gifts, both 20 s, kept in sync -->
-  <video id="scene" src="scene.mp4" muted loop autoplay playsinline preload="auto"></video>
-  <video id="flail" src="flail.mp4" muted loop playsinline preload="auto"></video>
+  <!-- on the TVs the video goes through Cast's own player (plain <video> stays invisible there) -->
+  <cast-media-player id="player"></cast-media-player>
+  <video id="scene" src="scene.mp4" muted loop playsinline preload="auto"></video>
+  <video id="flail" muted loop playsinline preload="none"></video>
   <div id="glow"></div>
 </div>
 <canvas id="fx"></canvas>
@@ -61,11 +68,12 @@ const OCTO = { x: 835 / 1672, y: 400 / 941 };   // octopus centre, as a fraction
 
 /* ================= videos ================= */
 function kick(v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-scene.addEventListener("playing", () => { $("#still").style.visibility = "hidden"; });
-kick(scene);
-setInterval(() => { if (scene.paused) kick(scene); }, 3000);   // never stay frozen
+scene.addEventListener("playing", () => { if (!document.body.classList.contains("caf")) $("#still").style.visibility = "hidden"; });
+let usePlain = true;
+setInterval(() => { if (usePlain && scene.paused) kick(scene); }, 3000);   // never stay frozen
 let flailTimer = 0;
 function startFlail(ms) {
+  if (!usePlain) return;   // Cast player shows one video only; gifts use glow/bubbles instead
   // jump the flailing loop to the same spot so the water/light don't jump, then fade it in
   try { flail.currentTime = scene.currentTime; } catch (e) {}
   kick(flail);
@@ -197,7 +205,9 @@ function gift(m) {
 
 function diag() {
   const v = e => ({ ready: e.readyState, paused: e.paused, t: +e.currentTime.toFixed(2), err: e.error ? e.error.code : null, w: e.videoWidth });
-  return { scene: v(scene), flail: v(flail), frameAvg: Math.round(frameAvg), win: [innerWidth, innerHeight, devicePixelRatio], ua: navigator.userAgent };
+  let caf = null;
+  try { const pm = window.__rc && window.__rc.getPlayerManager(); caf = { state: window.__cafState, player: pm && pm.getPlayerState(), t: pm && +pm.getCurrentTimeSec().toFixed(2) }; } catch (e) { caf = String(e); }
+  return { caf, scene: v(scene), frameAvg: Math.round(frameAvg), win: [innerWidth, innerHeight, devicePixelRatio], ua: navigator.userAgent };
 }
 function handle(m, senderId) {
   if (typeof m === "string") { try { m = JSON.parse(m); } catch { return; } }
@@ -231,9 +241,29 @@ if (!PREVIEW && window.cast && cast.framework) {
   const opts = new cast.framework.CastReceiverOptions();
   opts.disableIdleTimeout = true;
   opts.maxInactivity = 3600;
-  opts.skipPlayersLoad = true;
   rc.start(opts);
+  // play the scene through Cast's player, repeating forever
+  usePlain = false;
+  document.body.classList.add("caf");
+  const pm = rc.getPlayerManager();
+  const M = cast.framework.messages;
+  window.__cafState = "starting";
+  function loadScene() {
+    const req = new M.LoadRequestData();
+    req.media = new M.MediaInformation();
+    req.media.contentId = new URL("scene_long.mp4", location.href).href;
+    req.media.contentUrl = req.media.contentId;
+    req.media.contentType = "video/mp4";
+    req.media.streamType = M.StreamType.BUFFERED;
+    req.autoplay = true;
+    pm.load(req).then(() => { window.__cafState = "loaded"; $("#still").style.visibility = "hidden"; })
+      .catch(e => { window.__cafState = "load failed: " + JSON.stringify(e); });
+  }
+  pm.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, () => setTimeout(loadScene, 50));
+  pm.addEventListener(cast.framework.events.EventType.ERROR, e => { window.__cafState = "error: " + (e.detailedErrorCode || e.reason || ""); });
+  rc.addEventListener(cast.framework.system.EventType.READY, () => setTimeout(loadScene, 300));
 } else {
+  kick(scene);
   const q = new URLSearchParams(location.search); side = q.get("side") || "left";
   const demo = { user: "TestViewer", gift: "Rose", icon: "", count: 5 };
   addEventListener("keydown", e => {
