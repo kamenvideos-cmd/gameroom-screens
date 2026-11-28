@@ -419,17 +419,31 @@ function showBanner(m) {
 
 /* ---------------- gifts -> effects ---------------- */
 /* ---- game reset countdown + saved / reset moments ---- */
+const rvClock = { phase: null, endAt: 0, text: "" };
+const rvLeft = now => Math.max(0, (rvClock.endAt - now) / 1000);
+function rvTick() {
+  if (!rvClock.phase) return;
+  const s = Math.ceil(rvLeft(performance.now()) - 1e-6);
+  const t = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  if (t !== rvClock.text) { rvClock.text = t; $("#rv .tmr").textContent = t; }
+}
+setInterval(rvTick, 50);
 function countdown(m) {
   const el = $("#count"), edge = $("#redge");
   const counterEl = $("#counter");
   counterEl.style.display = m.show_counter && m.counter ? "block" : "none";
   counterEl.textContent = m.counter || "";
-  if (!m.phase || m.phase === "none") { el.classList.remove("show", "hurry"); edge.classList.remove("on"); document.body.classList.remove("resetting"); return; }
+  if (!m.phase || m.phase === "none") { el.classList.remove("show", "hurry"); edge.classList.remove("on"); document.body.classList.remove("resetting"); rvClock.phase = null; return; }
   const s = Math.max(0, m.secs | 0);
-  /* the lawn game's timer, alone on screen (no logo) */
+  /* the lawn game's timer, alone on screen (no logo). The TV counts down on its own clock so it ticks
+     smoothly; the panel's updates only start it and pull it back if it drifts. */
   const rv = $("#rv");
   rv.querySelector(".lbl").textContent = m.label || "SAVE?";
-  rv.querySelector(".tmr").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  const now = performance.now(), shown = rvLeft(now);
+  // game shows ceil(remaining): when it says s, the real time left is a bit under s
+  if (rvClock.phase !== m.phase || Math.abs(shown - (s - .5)) > .9) rvClock.endAt = now + (s - .15) * 1000;
+  rvClock.phase = m.phase;
+  rvTick();
   const by = (m.by || "").trim().toUpperCase();
   rv.querySelector(".by").textContent = by ? "RESET BY " + by : "";
   rv.querySelector(".note").textContent = m.phase === "delay" ? "LAST CHANCE TO SAVE" : "";
@@ -437,6 +451,7 @@ function countdown(m) {
   const icon = m.game === "ONE MORE LAWN" ? "reset-watermelon.png" : m.save_icon;   // the lawn's own SAVE picture
   if (icon) { if (pic.getAttribute("src") !== icon) pic.src = icon; pic.style.display = ""; } else pic.style.display = "none";
   document.body.classList.add("resetting");
+  return;   /* (the old small countdown box below is no longer shown) */
   const big = el.querySelector(".big");
   el.classList.toggle("delay", m.phase === "delay");
   if (m.phase === "count") {
@@ -488,6 +503,7 @@ function gift(m) {
 /* ---------------- main loop ---------------- */
 let last = performance.now(), frameAvg = 16;
 function frame(now) {
+  if (document.body.classList.contains("resetting")) { last = now; requestAnimationFrame(frame); return; }   // canvas is hidden: give the TV's CPU to the timer
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frameAvg = frameAvg * 0.97 + dt * 1000 * 0.03;
   ctx.clearRect(0, 0, W, H);
