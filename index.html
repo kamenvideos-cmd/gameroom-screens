@@ -1,0 +1,196 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Game Room Screen</title>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #05030c; font-family: "Arial Black", Arial, sans-serif; }
+  #bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, var(--glow, #3a1f7a) 0%, #05030c 65%); opacity: .55; transition: background .6s; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #logo { width: 46vh; height: 46vh; object-fit: contain; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 0 3vh var(--glow, #7a5cff)); }
+  #logo.bounce { animation: bounce .7s cubic-bezier(.3,1.6,.5,1); }
+  #logo.spin { animation: spin 1.2s cubic-bezier(.5,0,.3,1); }
+  #logo.hide { opacity: 0; transition: opacity .2s; }
+  @keyframes float { 0%,100% { transform: translateY(-1.5vh) } 50% { transform: translateY(1.5vh) } }
+  @keyframes bounce { 0% { transform: scale(1) } 30% { transform: scale(1.35) } 100% { transform: scale(1) } }
+  @keyframes spin { 0% { transform: rotate(0) scale(1) } 50% { transform: rotate(360deg) scale(1.4) } 100% { transform: rotate(720deg) scale(1) } }
+  body.shake #stage, body.shake #fx { animation: shake .5s linear 2; }
+  @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-2vh,1vh)} 40%{transform:translate(2vh,-1vh)} 60%{transform:translate(-1.5vh,-1vh)} 80%{transform:translate(1.5vh,1vh)} }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #flash.on { animation: flash .6s ease-out; }
+  @keyframes flash { 0% { opacity: .85 } 100% { opacity: 0 } }
+  #banner { position: absolute; left: 50%; bottom: 7vh; transform: translate(-50%, 40vh); display: flex; align-items: center; gap: 2vh;
+    padding: 1.6vh 4vh 1.6vh 1.6vh; border-radius: 99vh; background: rgba(15,10,30,.82); border: .35vh solid var(--glow, #7a5cff);
+    color: #fff; font-size: 4.2vh; white-space: nowrap; transition: transform .45s cubic-bezier(.3,1.4,.5,1); box-shadow: 0 0 4vh var(--glow, #7a5cff); }
+  #banner.show { transform: translate(-50%, 0); }
+  #banner img { width: 8vh; height: 8vh; border-radius: 50%; object-fit: cover; background: #222; }
+  #banner .gift { width: 8vh; height: 8vh; border-radius: 0; background: none; }
+  #banner .who { color: var(--glow, #b9a4ff); }
+  #banner .cnt { color: #ffd84a; }
+  .flyer { position: absolute; width: 30vh; height: 30vh; object-fit: contain; pointer-events: none; filter: drop-shadow(0 0 4vh #fff); }
+  #big { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; pointer-events: none; opacity: 0; color: #fff; text-align: center; }
+  #big.show { animation: bigtext 3.2s ease-out forwards; }
+  #big .l1 { font-size: 12vh; text-shadow: 0 0 4vh var(--glow, #7a5cff); }
+  #big .l2 { font-size: 6vh; color: #ffd84a; }
+  @keyframes bigtext { 0% { opacity: 0; transform: scale(.4) } 12% { opacity: 1; transform: scale(1.1) } 20% { transform: scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: scale(1.05) } }
+  #dbg { position: absolute; left: 1vh; top: 1vh; color: #fff8; font: 2vh monospace; display: none; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="fx"></canvas>
+<div id="stage"><img id="logo" src="logo.svg" alt=""></div>
+<div id="big"><div class="l1"></div><div class="l2"></div></div>
+<div id="banner"><img class="pfp" alt=""><span class="txt"></span><img class="gift" alt=""></div>
+<div id="flash"></div>
+<div id="dbg"></div>
+<cast-media-player style="display:none"></cast-media-player>
+<script>
+"use strict";
+const NS = "urn:x-cast:com.gameroom.fx";
+const $ = s => document.querySelector(s);
+const logo = $("#logo"), banner = $("#banner"), dbg = $("#dbg");
+let side = "left"; // which TV this is: "left" or "right"
+
+/* ---------- particles ---------- */
+const cv = $("#fx"), ctx = cv.getContext("2d");
+let W = 0, H = 0, parts = [];
+function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+addEventListener("resize", resize); resize();
+const rand = (a, b) => a + Math.random() * (b - a);
+const PALETTE = ["#ff3d7f", "#7a5cff", "#ffd84a", "#3dffb4", "#4ac8ff", "#ffffff"];
+function burst(x, y, n, opts = {}) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), sp = rand(opts.min || 2, opts.max || 12) * H / 900;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (opts.up || 0), g: opts.g ?? .18 * H / 900,
+      life: rand(50, 110), age: 0, size: rand(4, 11) * H / 900, col: opts.col || PALETTE[i % PALETTE.length],
+      kind: opts.kind || (Math.random() < .5 ? "rect" : "dot"), rot: rand(0, 6), vr: rand(-.3, .3) });
+  }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rand(0, W), y: rand(-H * .3, 0), vx: rand(-1.5, 1.5), vy: rand(2, 6) * H / 900, g: .03,
+  life: 260, age: 0, size: rand(6, 13) * H / 900, col: PALETTE[i % PALETTE.length], kind: "rect", rot: rand(0, 6), vr: rand(-.2, .2) }); }
+function fireworks(count) {
+  for (let k = 0; k < count; k++) setTimeout(() => burst(rand(W * .15, W * .85), rand(H * .15, H * .55), 90,
+    { min: 3, max: 14, g: .08, col: PALETTE[k % PALETTE.length], kind: "dot" }), k * 280);
+}
+// ambient drifting sparks
+let ambient = 1;
+function tick() {
+  ctx.clearRect(0, 0, W, H);
+  if (Math.random() < .25 * ambient) parts.push({ x: rand(0, W), y: H + 10, vx: rand(-.3, .3), vy: -rand(.4, 1.4) * H / 900, g: 0,
+    life: 600, age: 0, size: rand(1.5, 3.5) * H / 900, col: "#b9a4ff", kind: "dot", rot: 0, vr: 0, soft: true });
+  parts = parts.filter(p => p.age < p.life && p.y < H + 50);
+  for (const p of parts) {
+    p.age++; p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+    const a = 1 - p.age / p.life;
+    ctx.globalAlpha = p.soft ? a * .6 : a;
+    ctx.fillStyle = p.col;
+    if (p.kind === "rect") { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); }
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, 6.283); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---------- effects ---------- */
+function restartClass(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); }
+function setGlow(c) { document.documentElement.style.setProperty("--glow", c); }
+let bannerTimer = 0;
+function showBanner(m) {
+  banner.querySelector(".pfp").src = m.pfp || "";
+  banner.querySelector(".pfp").style.display = m.pfp ? "" : "none";
+  banner.querySelector(".gift").src = m.icon || "";
+  banner.querySelector(".gift").style.display = m.icon ? "" : "none";
+  const t = banner.querySelector(".txt"); t.textContent = "";
+  const who = document.createElement("span"); who.className = "who"; who.textContent = m.user || "Someone";
+  t.append(who, document.createTextNode(" " + (m.verb || "sent") + " " + (m.gift || "a gift") + " "));
+  if ((m.count || 1) > 1) { const c = document.createElement("span"); c.className = "cnt"; c.textContent = "x" + m.count; t.append(c); }
+  banner.classList.add("show");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => banner.classList.remove("show"), m.hold || 3500);
+}
+function flyIcon(src, from, to, ms) { // from/to: {x,y} in viewport fractions, can be off-screen
+  const img = document.createElement("img"); img.className = "flyer"; img.src = src || "logo.svg"; document.body.append(img);
+  const sz = innerHeight * .3;
+  const anim = img.animate([
+    { left: (from.x * W - sz / 2) + "px", top: (from.y * H - sz / 2) + "px", transform: "rotate(0) scale(.6)" },
+    { left: (to.x * W - sz / 2) + "px", top: (to.y * H - sz / 2) + "px", transform: "rotate(720deg) scale(1.2)" }],
+    { duration: ms, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" });
+  anim.onfinish = () => img.remove();
+}
+function bigText(l1, l2) { const b = $("#big"); b.querySelector(".l1").textContent = l1; b.querySelector(".l2").textContent = l2 || ""; restartClass(b, "show"); }
+
+// tier: 1 small, 2 medium, 3 big, 4 huge.  "part" lets the PC split one effect across both TVs.
+function gift(m) {
+  if (m.color) setGlow(m.color);
+  const tier = m.tier || 1;
+  if (m.part === "launch") { // this TV throws the gift toward the other TV
+    const out = side === "left" ? { x: 1.3, y: .35 } : { x: -.3, y: .35 };
+    flyIcon(m.icon, { x: .5, y: .5 }, out, 900);
+    restartClass(logo, "bounce"); burst(W / 2, H / 2, 60);
+    return;
+  }
+  if (m.part === "catch") { // gift arrives from the other TV
+    const inn = side === "left" ? { x: 1.3, y: .35 } : { x: -.3, y: .35 };
+    flyIcon(m.icon, inn, { x: .5, y: .5 }, 900);
+    setTimeout(() => { burst(W / 2, H / 2, 160, { max: 16 }); restartClass($("#flash"), "on"); restartClass(document.body, "shake"); restartClass(logo, "spin"); fireworks(6); }, 880);
+    if (m.showBanner !== false) setTimeout(() => showBanner(m), 900);
+    return;
+  }
+  if (m.showBanner !== false) showBanner(m);
+  if (tier === 1) { restartClass(logo, "bounce"); burst(W / 2, H / 2, 40, { max: 8 }); }
+  else if (tier === 2) { restartClass(logo, "bounce"); burst(W / 2, H / 2, 90); confetti(120); }
+  else if (tier === 3) { restartClass(logo, "spin"); restartClass($("#flash"), "on"); confetti(220); fireworks(4); }
+  else { restartClass(logo, "spin"); restartClass($("#flash"), "on"); restartClass(document.body, "shake"); confetti(350); fireworks(9);
+    bigText(m.user || "WOW", (m.gift || "") + ((m.count || 1) > 1 ? " x" + m.count : "")); }
+}
+
+function handle(m) {
+  if (typeof m === "string") { try { m = JSON.parse(m); } catch { return; } }
+  switch (m.type) {
+    case "config":
+      if (m.side) side = m.side;
+      if (m.logo) logo.src = m.logo;
+      if (m.color) setGlow(m.color);
+      if (m.ambient != null) ambient = m.ambient;
+      dbg.style.display = m.debug ? "block" : "none";
+      dbg.textContent = "side: " + side;
+      break;
+    case "gift": gift(m); break;
+    case "banner": showBanner(m); break;
+    case "bigtext": bigText(m.l1, m.l2); break;
+    case "confetti": confetti(m.n || 200); break;
+    case "fireworks": fireworks(m.n || 5); break;
+    case "shake": restartClass(document.body, "shake"); break;
+    case "flash": restartClass($("#flash"), "on"); break;
+    case "logo": logo.src = m.src; break;
+  }
+}
+
+/* ---------- Cast receiver ---------- */
+const PREVIEW = new URLSearchParams(location.search).has("preview");
+if (!PREVIEW && window.cast && cast.framework) {
+  const rc = cast.framework.CastReceiverContext.getInstance();
+  rc.addCustomMessageListener(NS, ev => handle(ev.data));
+  const opts = new cast.framework.CastReceiverOptions();
+  opts.disableIdleTimeout = true;      // stay up even with no media playing
+  opts.maxInactivity = 3600;
+  opts.skipPlayersLoad = true;
+  rc.start(opts);
+} else {
+  // local preview in a normal browser: ?side=right, keys 1-4 = gift tiers, L/C = launch/catch
+  const q = new URLSearchParams(location.search); side = q.get("side") || "left";
+  const demo = { user: "TestViewer", gift: "Rose", icon: "", count: 5 };
+  addEventListener("keydown", e => {
+    if ("1234".includes(e.key)) handle({ type: "gift", ...demo, tier: +e.key });
+    if (e.key === "l") handle({ type: "gift", ...demo, part: "launch" });
+    if (e.key === "c") handle({ type: "gift", ...demo, tier: 4, part: "catch" });
+  });
+  window.handle = handle;
+}
+</script>
+</body>
+</html>
