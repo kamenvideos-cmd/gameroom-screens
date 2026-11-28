@@ -65,9 +65,11 @@
   #rv { position: absolute; inset: 0; display: none; background: #0b0814; font-family: LawnCartoon, "Arial Black", sans-serif; pointer-events: none; }
   body.resetting #rv { display: block; }
   /* flashing red border (only opacity animates - cheap for the TV) */
-  #rv::before { content: ""; position: absolute; inset: 0; border: 2.2vh solid #ff2a2a; box-shadow: inset 0 0 9vh 2vh rgba(255,30,30,.75), 0 0 0 0 #000;
+  #rv::before { content: ""; position: absolute; inset: 0; border: 2.2vh solid #b81414; box-shadow: inset 0 0 8vh 1vh rgba(200,20,20,.45);
     animation: rvFlash .8s ease-in-out infinite; will-change: opacity; }
-  @keyframes rvFlash { 0%,100% { opacity: 1 } 50% { opacity: .08 } }
+  @keyframes rvFlash { 0%,100% { opacity: .6 } 50% { opacity: .05 } }
+  /* toned down for the camera (was blowing out) */
+  #rv .p, #rv .note { opacity: .72; }
   body.resetting #stage, body.resetting #fx, body.resetting #banner, body.resetting #lights, body.resetting #count,
   body.resetting #redge, body.resetting #counter, body.resetting #flash { display: none !important; }
   #rv .p { position: absolute; left: 50%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
