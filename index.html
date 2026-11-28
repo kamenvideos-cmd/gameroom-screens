@@ -2,149 +2,318 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Game Room Screen</title>
+<title>Game Room Screens</title>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 <style>
-  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #05030c; font-family: "Arial Black", Arial, sans-serif; }
-  #bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, var(--glow, #3a1f7a) 0%, #05030c 65%); opacity: .55; transition: background .6s; }
-  #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-  #logo { width: 46vh; height: 46vh; object-fit: contain; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 0 3vh var(--glow, #7a5cff)); }
-  #logo.bounce { animation: bounce .7s cubic-bezier(.3,1.6,.5,1); }
-  #logo.spin { animation: spin 1.2s cubic-bezier(.5,0,.3,1); }
-  #logo.hide { opacity: 0; transition: opacity .2s; }
-  @keyframes float { 0%,100% { transform: translateY(-1.5vh) } 50% { transform: translateY(1.5vh) } }
-  @keyframes bounce { 0% { transform: scale(1) } 30% { transform: scale(1.35) } 100% { transform: scale(1) } }
-  @keyframes spin { 0% { transform: rotate(0) scale(1) } 50% { transform: rotate(360deg) scale(1.4) } 100% { transform: rotate(720deg) scale(1) } }
-  body.shake #stage, body.shake #fx { animation: shake .5s linear 2; }
-  @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-2vh,1vh)} 40%{transform:translate(2vh,-1vh)} 60%{transform:translate(-1.5vh,-1vh)} 80%{transform:translate(1.5vh,1vh)} }
-  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-  #flash.on { animation: flash .6s ease-out; }
-  @keyframes flash { 0% { opacity: .85 } 100% { opacity: 0 } }
-  #banner { position: absolute; left: 50%; bottom: 7vh; transform: translate(-50%, 40vh); display: flex; align-items: center; gap: 2vh;
-    padding: 1.6vh 4vh 1.6vh 1.6vh; border-radius: 99vh; background: rgba(15,10,30,.82); border: .35vh solid var(--glow, #7a5cff);
-    color: #fff; font-size: 4.2vh; white-space: nowrap; transition: transform .45s cubic-bezier(.3,1.4,.5,1); box-shadow: 0 0 4vh var(--glow, #7a5cff); }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #021521; font-family: "Arial Black", Arial, sans-serif; }
+  #still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #gl, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+  body.shake #gl, body.shake #fx, body.shake #still { animation: shake .5s linear 2; }
+  @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-1.6vh,.8vh)} 40%{transform:translate(1.6vh,-.8vh)} 60%{transform:translate(-1.2vh,-.8vh)} 80%{transform:translate(1.2vh,.8vh)} }
+  #flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, #bff6ff, #4ac8ff00 70%); opacity: 0; pointer-events: none; }
+  #flash.on { animation: flash .7s ease-out; }
+  @keyframes flash { 0% { opacity: .9 } 100% { opacity: 0 } }
+  #banner { position: absolute; left: 50%; bottom: 4vh; transform: translate(-50%, 40vh); display: flex; align-items: center; gap: 2vh;
+    padding: 1.4vh 4vh 1.4vh 1.6vh; border-radius: 99vh; background: rgba(2,20,38,.85); border: .35vh solid var(--glow, #4ac8ff);
+    color: #fff; font-size: 4vh; white-space: nowrap; transition: transform .45s cubic-bezier(.3,1.4,.5,1); box-shadow: 0 0 4vh var(--glow, #4ac8ff); }
   #banner.show { transform: translate(-50%, 0); }
-  #banner img { width: 8vh; height: 8vh; border-radius: 50%; object-fit: cover; background: #222; }
-  #banner .gift { width: 8vh; height: 8vh; border-radius: 0; background: none; }
-  #banner .who { color: var(--glow, #b9a4ff); }
+  #banner img { width: 7.5vh; height: 7.5vh; object-fit: contain; }
+  #banner .who { color: var(--glow, #7fe3ff); }
   #banner .cnt { color: #ffd84a; }
-  .flyer { position: absolute; width: 30vh; height: 30vh; object-fit: contain; pointer-events: none; filter: drop-shadow(0 0 4vh #fff); }
+  .flyer { position: absolute; width: 26vh; height: 26vh; pointer-events: none; background-size: contain; background-repeat: no-repeat; background-position: center; }
+  .flyer.bubble { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffffcc 0 8%, #bff6ff55 18%, #4ac8ff22 55%, #4ac8ff88 70%, #ffffffaa 72%, #4ac8ff00 76%); }
   #big { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; pointer-events: none; opacity: 0; color: #fff; text-align: center; }
   #big.show { animation: bigtext 3.2s ease-out forwards; }
-  #big .l1 { font-size: 12vh; text-shadow: 0 0 4vh var(--glow, #7a5cff); }
-  #big .l2 { font-size: 6vh; color: #ffd84a; }
+  #big .l1 { font-size: 12vh; text-shadow: 0 0 4vh var(--glow, #4ac8ff), 0 .6vh 0 #031726; }
+  #big .l2 { font-size: 6vh; color: #ffd84a; text-shadow: 0 .5vh 0 #031726; }
   @keyframes bigtext { 0% { opacity: 0; transform: scale(.4) } 12% { opacity: 1; transform: scale(1.1) } 20% { transform: scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: scale(1.05) } }
-  #dbg { position: absolute; left: 1vh; top: 1vh; color: #fff8; font: 2vh monospace; display: none; }
+  #dbg { position: absolute; left: 1vh; top: 1vh; color: #fff9; font: 2vh monospace; display: none; }
 </style>
 </head>
 <body>
-<div id="bg"></div>
+<img id="still" src="omizu.webp" alt="">
+<canvas id="gl"></canvas>
 <canvas id="fx"></canvas>
-<div id="stage"><img id="logo" src="logo.svg" alt=""></div>
-<div id="big"><div class="l1"></div><div class="l2"></div></div>
-<div id="banner"><img class="pfp" alt=""><span class="txt"></span><img class="gift" alt=""></div>
 <div id="flash"></div>
+<div id="big"><div class="l1"></div><div class="l2"></div></div>
+<div id="banner"><span class="txt"></span><img class="gift" alt=""></div>
 <div id="dbg"></div>
-<cast-media-player style="display:none"></cast-media-player>
 <script>
 "use strict";
 const NS = "urn:x-cast:com.gameroom.fx";
 const $ = s => document.querySelector(s);
-const logo = $("#logo"), banner = $("#banner"), dbg = $("#dbg");
-let side = "left"; // which TV this is: "left" or "right"
+const banner = $("#banner"), dbg = $("#dbg");
+let side = "left";
+const IMG_W = 1672, IMG_H = 941;
+const OCTO = { x: 835 / IMG_W, y: 400 / IMG_H };   // octopus centre in image uv
 
-/* ---------- particles ---------- */
+/* ================= WebGL scene: tentacles, water surface, light ================= */
+// tentacles in the same order as art/tentacles.py: base point (px), max sway at the tip (px), speed, phase
+const TENT = [
+  { base: [955, 415], amp: 19, speed: 0.9, phase: 0.0 },   // right (long, curls over the top)
+  { base: [660, 318], amp: 15, speed: 1.1, phase: 1.7 },   // upper left
+  { base: [775, 458], amp: 16, speed: 0.8, phase: 3.1 },   // lower left
+  { base: [770, 545], amp: 12, speed: 0.95, phase: 4.6 },  // front
+];
+let excite = 0, glow = 0, glowCol = [0.3, 0.8, 1.0];
+let renderScale = 1;
+const gl = $("#gl").getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: false });
+let glReady = false, prog, U = {};
+
+const VS = `attribute vec2 a; varying vec2 vUv;
+void main(){ vUv = vec2(a.x*.5+.5, .5-a.y*.5); gl_Position = vec4(a,0.,1.); }`;
+const FS = `precision mediump float;
+varying vec2 vUv;
+uniform sampler2D uImg, uFlow;
+uniform float uTime, uExcite, uGlow;
+uniform vec2 uCover;                 // scale for cover-fit
+uniform vec3 uGlowCol;
+uniform vec4 uT0, uT1, uT2, uT3;     // base.x, base.y (px), amp, phase
+uniform vec4 uS;                     // speeds
+const vec2 IMG = vec2(${IMG_W}.0, ${IMG_H}.0);
+
+float caustic(vec2 p, float t){
+  vec2 i = p; float c = 1.0; const float inten = .005;
+  for (int n = 0; n < 4; n++) {
+    float tt = t * (1.0 - (3.5 / float(n + 1)));
+    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
+    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
+  }
+  c /= 4.0; c = 1.17 - pow(c, 1.4);
+  return pow(abs(c), 8.0);
+}
+
+void main(){
+  vec2 uv = (vUv - .5) * uCover + .5;
+  vec2 p = uv * IMG;
+  vec3 f = texture2D(uFlow, uv).rgb;
+  float mem = f.r, t = f.g;
+  float id = floor(f.b * 255.0 / 50.0 + .5);
+  vec4 T = uT0; float sp = uS.x;
+  if (id > 1.5) { T = uT1; sp = uS.y; }
+  if (id > 2.5) { T = uT2; sp = uS.z; }
+  if (id > 3.5) { T = uT3; sp = uS.w; }
+  vec2 q = p;
+  if (mem > 0.001 && id > 0.5) {
+    // sideways sway (perpendicular to the line from the tentacle's base), growing toward the tip,
+    // as a wave travelling down the tentacle. T.z = max push in px.
+    float tm = uTime * sp * (1.0 + uExcite * 0.8);
+    float wave = (sin(tm + T.w - t * 3.2) + 0.4 * sin(tm * 1.83 + T.w * 2.1 - t * 6.0)) / 1.4;
+    vec2 d = p - T.xy;
+    vec2 n = vec2(-d.y, d.x) / max(length(d), 1.0);
+    float push = T.z * mem * pow(t, 1.2) * wave * (1.0 + uExcite * 0.45);
+    q = p - n * push;
+  }
+  // water surface: ripple the top of the picture
+  float top = smoothstep(0.30, 0.0, uv.y);
+  q += top * vec2(sin(uv.y * 70.0 + uTime * 1.4) * 2.2 + sin(uv.x * 23.0 - uTime * 0.8) * 1.6,
+                  sin(uv.x * 41.0 + uTime * 1.1) * 1.8 + sin(uv.x * 13.0 - uTime * 0.6) * 1.2);
+  vec3 col = texture2D(uImg, clamp(q / IMG, 0.0, 1.0)).rgb;
+
+  // sun shimmering through the surface (caustic light), strongest at the top
+  vec2 cp = vec2(uv.x * (IMG.x / IMG.y), uv.y * 2.2) * 5.0;
+  float ca = caustic(cp + vec2(0.0, uTime * 0.05), uTime * 0.45);
+  col += vec3(0.45, 0.9, 1.0) * clamp(ca, 0.0, 1.0) * (top * 0.55 + smoothstep(0.55, 0.0, uv.y) * 0.08);
+
+  // god rays slanting down from the surface, slowly drifting
+  float a = (uv.x - 0.22) * 1.0 + uv.y * 0.42;
+  float rays = pow(0.5 + 0.5 * sin(a * 21.0 + uTime * 0.31), 7.0) * 0.55
+             + pow(0.5 + 0.5 * sin(a * 34.0 - uTime * 0.23 + 1.3), 9.0) * 0.45
+             + pow(0.5 + 0.5 * sin(a * 12.0 + uTime * 0.17 + 2.2), 5.0) * 0.40;
+  float rayFade = smoothstep(0.95, 0.0, uv.y) * (0.65 + 0.35 * sin(uTime * 0.4 + a * 6.0));
+  col += vec3(0.30, 0.75, 0.95) * rays * rayFade * 0.13;
+
+  // gift glow around the octopus
+  float r = length((uv - vec2(${OCTO.x.toFixed(4)}, ${OCTO.y.toFixed(4)})) * vec2(IMG.x / IMG.y, 1.0));
+  col += uGlowCol * uGlow * smoothstep(0.42, 0.0, r) * 0.45;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function texture(img, unit) {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+function loadImg(src) { return new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = bad; i.src = src; }); }
+
+async function initGL() {
+  if (!gl) return;
+  try {
+    const [img, flow] = await Promise.all([loadImg("omizu.webp"), loadImg("tentacle_flow.png")]);
+    prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    for (const n of ["uImg", "uFlow", "uTime", "uExcite", "uGlow", "uCover", "uGlowCol", "uT0", "uT1", "uT2", "uT3", "uS"]) U[n] = gl.getUniformLocation(prog, n);
+    texture(img, 0); texture(flow, 1);
+    gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uFlow, 1);
+    TENT.forEach((t, i) => gl.uniform4f(U["uT" + i], t.base[0], t.base[1], t.amp, t.phase));
+    gl.uniform4f(U.uS, ...TENT.map(t => t.speed));
+    glReady = true;
+    $("#still").style.visibility = "hidden";
+  } catch (e) {
+    console.error("WebGL scene failed, showing still picture", e);
+    dbg.style.display = "block"; dbg.textContent = "GL: " + e.message;
+  }
+}
+
+/* ================= 2D overlay: bubbles + gift particles ================= */
 const cv = $("#fx"), ctx = cv.getContext("2d");
-let W = 0, H = 0, parts = [];
-function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+let W = 0, H = 0;
+function resize() {
+  W = cv.width = innerWidth; H = cv.height = innerHeight;
+  const gc = $("#gl");
+  gc.width = Math.round(innerWidth * renderScale * Math.min(devicePixelRatio || 1, 1.5));
+  gc.height = Math.round(innerHeight * renderScale * Math.min(devicePixelRatio || 1, 1.5));
+}
 addEventListener("resize", resize); resize();
 const rand = (a, b) => a + Math.random() * (b - a);
-const PALETTE = ["#ff3d7f", "#7a5cff", "#ffd84a", "#3dffb4", "#4ac8ff", "#ffffff"];
+
+// one pre-drawn bubble sprite, scaled per bubble
+const BUB = document.createElement("canvas"); BUB.width = BUB.height = 64;
+(() => {
+  const b = BUB.getContext("2d");
+  const g = b.createRadialGradient(32, 32, 10, 32, 32, 31);
+  g.addColorStop(0, "rgba(160,235,255,0.05)"); g.addColorStop(0.75, "rgba(120,220,255,0.18)");
+  g.addColorStop(0.92, "rgba(210,250,255,0.75)"); g.addColorStop(1, "rgba(210,250,255,0)");
+  b.fillStyle = g; b.beginPath(); b.arc(32, 32, 31, 0, 7); b.fill();
+  b.fillStyle = "rgba(255,255,255,0.85)"; b.beginPath(); b.ellipse(22, 20, 7, 4.5, -0.6, 0, 7); b.fill();
+  b.fillStyle = "rgba(255,255,255,0.5)"; b.beginPath(); b.arc(41, 43, 2.5, 0, 7); b.fill();
+})();
+
+let bubbles = [], parts = [];
+// vents along the sea floor + the octopus, bubbles drift up from them
+const VENTS = [0.06, 0.17, 0.29, 0.71, 0.83, 0.94];
+function addBubble(x, y, big) {
+  const r = (big ? rand(7, 20) : rand(2.5, 9)) * H / 900;
+  bubbles.push({ x, y, r, vy: -(rand(45, 85) + r * 4) * H / 900, ph: rand(0, 6.28), wob: rand(0.6, 1.6), amp: rand(4, 14) * H / 900 });
+}
+function bubbleBurst(n, x = OCTO.x * W, y = OCTO.y * H) {
+  for (let i = 0; i < n; i++) addBubble(x + rand(-W * .07, W * .07), y + rand(-H * .05, H * .12), Math.random() < .45);
+}
 function burst(x, y, n, opts = {}) {
+  const pal = opts.pal || ["#bff6ff", "#4ac8ff", "#3dffb4", "#b69cff", "#ffffff", "#ffd84a"];
   for (let i = 0; i < n; i++) {
-    const a = rand(0, Math.PI * 2), sp = rand(opts.min || 2, opts.max || 12) * H / 900;
-    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (opts.up || 0), g: opts.g ?? .18 * H / 900,
-      life: rand(50, 110), age: 0, size: rand(4, 11) * H / 900, col: opts.col || PALETTE[i % PALETTE.length],
-      kind: opts.kind || (Math.random() < .5 ? "rect" : "dot"), rot: rand(0, 6), vr: rand(-.3, .3) });
+    const a = rand(0, 6.283), sp = rand(opts.min || 2, opts.max || 11) * H / 900;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: (opts.g ?? .06) * H / 900, life: rand(50, 100), age: 0,
+      size: rand(3, 9) * H / 900, col: opts.col || pal[i % pal.length] });
   }
 }
-function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rand(0, W), y: rand(-H * .3, 0), vx: rand(-1.5, 1.5), vy: rand(2, 6) * H / 900, g: .03,
-  life: 260, age: 0, size: rand(6, 13) * H / 900, col: PALETTE[i % PALETTE.length], kind: "rect", rot: rand(0, 6), vr: rand(-.2, .2) }); }
 function fireworks(count) {
-  for (let k = 0; k < count; k++) setTimeout(() => burst(rand(W * .15, W * .85), rand(H * .15, H * .55), 90,
-    { min: 3, max: 14, g: .08, col: PALETTE[k % PALETTE.length], kind: "dot" }), k * 280);
+  for (let k = 0; k < count; k++) setTimeout(() => burst(rand(W * .12, W * .88), rand(H * .12, H * .5), 80, { min: 3, max: 13 }), k * 260);
 }
-// ambient drifting sparks
-let ambient = 1;
-function tick() {
+let last = performance.now(), ambient = 1, frameAvg = 16, tStart = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  frameAvg = frameAvg * 0.97 + (dt * 1000) * 0.03;
+  const time = (now - tStart) / 1000;
+  excite *= Math.pow(0.55, dt); glow *= Math.pow(0.35, dt);
+
+  if (glReady) {
+    const gc = gl.canvas;
+    gl.viewport(0, 0, gc.width, gc.height);
+    const screenA = gc.width / gc.height, imgA = IMG_W / IMG_H;
+    gl.uniform2f(U.uCover, screenA > imgA ? 1 : screenA / imgA, screenA > imgA ? imgA / screenA : 1);
+    gl.uniform1f(U.uTime, time); gl.uniform1f(U.uExcite, excite); gl.uniform1f(U.uGlow, glow);
+    gl.uniform3f(U.uGlowCol, ...glowCol);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  // weak TV chip? draw the scene at lower resolution
+  if (frameAvg > 45 && renderScale > 0.5) { renderScale = Math.max(0.5, renderScale - 0.25); frameAvg = 30; resize(); }
+
   ctx.clearRect(0, 0, W, H);
-  if (Math.random() < .25 * ambient) parts.push({ x: rand(0, W), y: H + 10, vx: rand(-.3, .3), vy: -rand(.4, 1.4) * H / 900, g: 0,
-    life: 600, age: 0, size: rand(1.5, 3.5) * H / 900, col: "#b9a4ff", kind: "dot", rot: 0, vr: 0, soft: true });
-  parts = parts.filter(p => p.age < p.life && p.y < H + 50);
+  // ambient bubbles
+  if (Math.random() < dt * 4.5 * ambient) addBubble(VENTS[(Math.random() * VENTS.length) | 0] * W + rand(-W * .03, W * .03), H + 20, Math.random() < .25);
+  if (Math.random() < dt * 1.2 * ambient) addBubble(OCTO.x * W + rand(-W * .05, W * .05), OCTO.y * H + rand(0, H * .1), false);
+  const surface = H * 0.03;
+  bubbles = bubbles.filter(b => {
+    b.y += b.vy * dt; b.ph += dt * b.wob * 2.2;
+    const x = b.x + Math.sin(b.ph) * b.amp;
+    if (b.y < surface) { // pop at the surface
+      for (let i = 0; i < 5; i++) parts.push({ x, y: surface, vx: rand(-1.5, 1.5), vy: rand(-1.5, .2), g: .04, life: 25, age: 0, size: 2 * H / 900, col: "#dff9ff" });
+      return false;
+    }
+    const fade = Math.min(1, (b.y - surface) / (H * .08));
+    ctx.globalAlpha = 0.9 * fade;
+    ctx.drawImage(BUB, x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+    return true;
+  });
+  parts = parts.filter(p => p.age < p.life);
   for (const p of parts) {
-    p.age++; p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
-    const a = 1 - p.age / p.life;
-    ctx.globalAlpha = p.soft ? a * .6 : a;
-    ctx.fillStyle = p.col;
-    if (p.kind === "rect") { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); }
-    else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, 6.283); ctx.fill(); }
+    p.age++; p.vy += p.g; p.x += p.vx; p.y += p.vy; p.vx *= 0.985;
+    ctx.globalAlpha = 1 - p.age / p.life; ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, 6.283); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  requestAnimationFrame(tick);
+  requestAnimationFrame(frame);
 }
-requestAnimationFrame(tick);
+requestAnimationFrame(frame);
+initGL();
 
-/* ---------- effects ---------- */
+/* ================= gift effects ================= */
 function restartClass(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); }
-function setGlow(c) { document.documentElement.style.setProperty("--glow", c); }
+function hexRGB(h) { const n = parseInt(h.replace("#", ""), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
+function setGlow(c) { document.documentElement.style.setProperty("--glow", c); glowCol = hexRGB(c); }
 let bannerTimer = 0;
 function showBanner(m) {
-  banner.querySelector(".pfp").src = m.pfp || "";
-  banner.querySelector(".pfp").style.display = m.pfp ? "" : "none";
-  banner.querySelector(".gift").src = m.icon || "";
-  banner.querySelector(".gift").style.display = m.icon ? "" : "none";
+  const gi = banner.querySelector(".gift"); gi.src = m.icon || ""; gi.style.display = m.icon ? "" : "none";
   const t = banner.querySelector(".txt"); t.textContent = "";
   const who = document.createElement("span"); who.className = "who"; who.textContent = m.user || "Someone";
-  t.append(who, document.createTextNode(" " + (m.verb || "sent") + " " + (m.gift || "a gift") + " "));
+  t.append(who, document.createTextNode(" " + (m.verb || "sent") + (m.gift ? " " + m.gift : "") + " "));
   if ((m.count || 1) > 1) { const c = document.createElement("span"); c.className = "cnt"; c.textContent = "x" + m.count; t.append(c); }
-  banner.classList.add("show");
-  clearTimeout(bannerTimer);
+  banner.classList.add("show"); clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => banner.classList.remove("show"), m.hold || 3500);
 }
-function flyIcon(src, from, to, ms) { // from/to: {x,y} in viewport fractions, can be off-screen
-  const img = document.createElement("img"); img.className = "flyer"; img.src = src || "logo.svg"; document.body.append(img);
-  const sz = innerHeight * .3;
-  const anim = img.animate([
+function flyIcon(src, from, to, ms) {
+  const el = document.createElement("div"); el.className = "flyer" + (src ? "" : " bubble");
+  if (src) el.style.backgroundImage = `url("${src}")`;
+  document.body.append(el);
+  const sz = innerHeight * .26;
+  const anim = el.animate([
     { left: (from.x * W - sz / 2) + "px", top: (from.y * H - sz / 2) + "px", transform: "rotate(0) scale(.6)" },
-    { left: (to.x * W - sz / 2) + "px", top: (to.y * H - sz / 2) + "px", transform: "rotate(720deg) scale(1.2)" }],
+    { left: (to.x * W - sz / 2) + "px", top: (to.y * H - sz / 2) + "px", transform: "rotate(540deg) scale(1.15)" }],
     { duration: ms, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" });
-  anim.onfinish = () => img.remove();
+  anim.onfinish = () => el.remove();
 }
 function bigText(l1, l2) { const b = $("#big"); b.querySelector(".l1").textContent = l1; b.querySelector(".l2").textContent = l2 || ""; restartClass(b, "show"); }
-
-// tier: 1 small, 2 medium, 3 big, 4 huge.  "part" lets the PC split one effect across both TVs.
+function react(tier) { // octopus reacts: tentacles flail + glow + bubbles
+  excite = Math.max(excite, [0, .7, 1.1, 1.7, 2.4][tier]); glow = Math.max(glow, [0, .35, .55, .85, 1][tier]);
+  bubbleBurst([0, 10, 22, 40, 70][tier]);
+}
 function gift(m) {
   if (m.color) setGlow(m.color);
-  const tier = m.tier || 1;
-  if (m.part === "launch") { // this TV throws the gift toward the other TV
+  const tier = m.tier || 1, cx = OCTO.x * W, cy = OCTO.y * H;
+  if (m.part === "launch") {
     const out = side === "left" ? { x: 1.3, y: .35 } : { x: -.3, y: .35 };
-    flyIcon(m.icon, { x: .5, y: .5 }, out, 900);
-    restartClass(logo, "bounce"); burst(W / 2, H / 2, 60);
+    flyIcon(m.icon, { x: OCTO.x, y: OCTO.y }, out, 900); react(2);
     return;
   }
-  if (m.part === "catch") { // gift arrives from the other TV
+  if (m.part === "catch") {
     const inn = side === "left" ? { x: 1.3, y: .35 } : { x: -.3, y: .35 };
-    flyIcon(m.icon, inn, { x: .5, y: .5 }, 900);
-    setTimeout(() => { burst(W / 2, H / 2, 160, { max: 16 }); restartClass($("#flash"), "on"); restartClass(document.body, "shake"); restartClass(logo, "spin"); fireworks(6); }, 880);
+    flyIcon(m.icon, inn, { x: OCTO.x, y: OCTO.y }, 900);
+    setTimeout(() => { burst(cx, cy, 150, { max: 15 }); restartClass($("#flash"), "on"); restartClass(document.body, "shake"); react(4); fireworks(5); }, 880);
     if (m.showBanner !== false) setTimeout(() => showBanner(m), 900);
     return;
   }
   if (m.showBanner !== false) showBanner(m);
-  if (tier === 1) { restartClass(logo, "bounce"); burst(W / 2, H / 2, 40, { max: 8 }); }
-  else if (tier === 2) { restartClass(logo, "bounce"); burst(W / 2, H / 2, 90); confetti(120); }
-  else if (tier === 3) { restartClass(logo, "spin"); restartClass($("#flash"), "on"); confetti(220); fireworks(4); }
-  else { restartClass(logo, "spin"); restartClass($("#flash"), "on"); restartClass(document.body, "shake"); confetti(350); fireworks(9);
+  react(tier);
+  if (tier === 2) burst(cx, cy, 60);
+  else if (tier === 3) { restartClass($("#flash"), "on"); burst(cx, cy, 120, { max: 14 }); fireworks(3); }
+  else if (tier >= 4) { restartClass($("#flash"), "on"); restartClass(document.body, "shake"); burst(cx, cy, 160, { max: 16 }); fireworks(8);
     bigText(m.user || "WOW", (m.gift || "") + ((m.count || 1) > 1 ? " x" + m.count : "")); }
 }
 
@@ -153,35 +322,34 @@ function handle(m) {
   switch (m.type) {
     case "config":
       if (m.side) side = m.side;
-      if (m.logo) logo.src = m.logo;
       if (m.color) setGlow(m.color);
       if (m.ambient != null) ambient = m.ambient;
       dbg.style.display = m.debug ? "block" : "none";
-      dbg.textContent = "side: " + side;
+      dbg.textContent = "side: " + side + (glReady ? "" : " (no GL)");
       break;
     case "gift": gift(m); break;
     case "banner": showBanner(m); break;
     case "bigtext": bigText(m.l1, m.l2); break;
-    case "confetti": confetti(m.n || 200); break;
+    case "bubbles": bubbleBurst(m.n || 40); break;
     case "fireworks": fireworks(m.n || 5); break;
     case "shake": restartClass(document.body, "shake"); break;
     case "flash": restartClass($("#flash"), "on"); break;
-    case "logo": logo.src = m.src; break;
+    case "excite": react(m.tier || 3); break;
   }
 }
+setGlow("#4ac8ff");
 
-/* ---------- Cast receiver ---------- */
+/* ================= Cast receiver ================= */
 const PREVIEW = new URLSearchParams(location.search).has("preview");
 if (!PREVIEW && window.cast && cast.framework) {
   const rc = cast.framework.CastReceiverContext.getInstance();
   rc.addCustomMessageListener(NS, ev => handle(ev.data));
   const opts = new cast.framework.CastReceiverOptions();
-  opts.disableIdleTimeout = true;      // stay up even with no media playing
+  opts.disableIdleTimeout = true;
   opts.maxInactivity = 3600;
   opts.skipPlayersLoad = true;
   rc.start(opts);
 } else {
-  // local preview in a normal browser: ?side=right, keys 1-4 = gift tiers, L/C = launch/catch
   const q = new URLSearchParams(location.search); side = q.get("side") || "left";
   const demo = { user: "TestViewer", gift: "Rose", icon: "", count: 5 };
   addEventListener("keydown", e => {
