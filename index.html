@@ -508,129 +508,77 @@ function gift(m) {
     setTimeout(() => crack(m), big === "tsunami" ? 2600 : 2200); setTimeout(() => lightning({ ...m, seed: (m.seed || 1) + 5 }), 3600); }
 }
 
-/* ---------------- aquarium idle scene: both TVs are one wide tank ----------------
-   Fish positions come from the wall clock (Date.now), so a fish leaving the left TV swims into the right one. */
+/* ---------------- aquarium idle scene (realistic): reef photo + real fish, both TVs = one wide tank ----------------
+   Fish positions come from the wall clock (Date.now), so a fish leaving the left TV swims into the right one.
+   The right TV shows the reef photo mirrored, so the two pictures meet seamlessly in the middle. */
 let scene = "aquarium";
-const AQ = { built: "", fish: [], weeds: [], rays: [], spr: [], rayGrad: null };
-function aqHash(i) { const r = rng32(i * 7919 + 17); return r; }
-function aqSprites() {
-  const hues = [190, 28, 205, 300, 48, 0, 135, 265];
-  AQ.spr = hues.map(h => [-1, 1].map(w => {
-    const c = document.createElement("canvas"); c.width = 200; c.height = 110;
-    const g = c.getContext("2d"); drawFish(g, 110, 55, 120, 1, h, w * 7);
-    if (h === 28 || h === 0) {   // clownfish-style white bands
-      g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(255,255,255,.85)";
-      g.fillRect(118, 20, 10, 70); g.fillRect(85, 20, 9, 70); g.globalCompositeOperation = "source-over";
-    }
-    return c;
-  }));
-}
+// face: which way the picture looks (-1 left, 1 right); size: body length in screen-heights; n: how many
+const AQ_KINDS = [
+  { f: "F1", face: -1, size: .16, n: 3, sp: 60 }, { f: "F2", face: 1, size: .22, n: 1, sp: 38 },
+  { f: "F3", face: -1, size: .15, n: 3, sp: 95 }, { f: "F4", face: -1, size: .17, n: 2, sp: 40, tall: true },
+  { f: "F5", face: 1, size: .15, n: 1, sp: 35 },  { f: "F6", face: -1, size: .16, n: 2, sp: 42 },
+  { f: "F7", face: 1, size: .17, n: 2, sp: 34 },  { f: "F11", face: -1, size: .30, n: 1, sp: 26, slow: true },
+];
+const AQ = { built: "", fish: [], snow: [], img: {} };
+for (const k of AQ_KINDS) { const im = new Image(); im.src = "aq/" + k.f + ".webp"; AQ.img[k.f] = im; }
+function aqHash(i) { return rng32(i * 7919 + 17); }
 function aqBuild() {
   const key = W + "x" + H + side;
   if (AQ.built === key || !W) return;
   AQ.built = key;
-  if (!AQ.spr.length) aqSprites();
-  const off = vOff(), WW = 2 * W;
-  // static backdrop -> CSS background (drawn once, costs nothing per frame)
-  const b = document.createElement("canvas"); b.width = W; b.height = H; const g = b.getContext("2d");
-  const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#14607c"); sky.addColorStop(.35, "#0c4260"); sky.addColorStop(.75, "#082c44"); sky.addColorStop(1, "#061f30");
-  g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  const top = g.createLinearGradient(0, 0, 0, H * .12); top.addColorStop(0, "rgba(150,230,255,.28)"); top.addColorStop(1, "rgba(150,230,255,0)");
-  g.fillStyle = top; g.fillRect(0, 0, W, H * .12);
-  const sandY = x => H * (.865 + .025 * Math.sin((x + off) / WW * 9.4) + .012 * Math.sin((x + off) / WW * 23 + 1.3));
-  // far rocks
-  for (let i = 0; i < 16; i++) {
-    const r = aqHash(i), wx = r() * WW, x = wx - off, rw = (60 + r() * 140) * S(), rh = rw * (.45 + r() * .35);
-    if (x < -rw || x > W + rw) continue;
-    const gy = sandY(x);
-    const rg = g.createLinearGradient(0, gy - rh, 0, gy);
-    rg.addColorStop(0, "#3f5a68"); rg.addColorStop(1, "#1d2d36");
-    g.fillStyle = rg; g.beginPath(); g.ellipse(x, gy, rw, rh, 0, Math.PI, 0); g.fill();
+  let bg = $("#aqbg");
+  if (!bg) { bg = document.createElement("div"); bg.id = "aqbg"; $("#stage").prepend(bg); }
+  bg.style.cssText = "position:absolute;inset:0;background:url(aq/reef.jpg) center/cover no-repeat;" + (side === "right" ? "transform:scaleX(-1);" : "");
+  let sh = $("#aqshade");
+  if (!sh) { sh = document.createElement("div"); sh.id = "aqshade"; $("#stage").append(sh); }
+  // a little darker + bluer so the camera doesn't blow out; deeper at the bottom edges
+  sh.style.cssText = "position:absolute;inset:0;background:linear-gradient(rgba(0,25,45,.22),rgba(0,18,34,.38)),radial-gradient(ellipse at 50% 40%,rgba(0,0,0,0) 45%,rgba(0,8,18,.45) 100%);";
+  const WW = 2 * W;
+  AQ.fish = []; let i = 0;
+  for (const k of AQ_KINDS) for (let j = 0; j < k.n; j++, i++) {
+    const r = aqHash(700 + i), depth = .65 + r() * .35;           // smaller + fainter = further away
+    AQ.fish.push({ k, depth, y: H * (.12 + r() * (k.slow ? .35 : .55)), dir: r() < .5 ? 1 : -1, x0: r() * 50000,
+                   v: k.sp * (.8 + r() * .4) * depth * S(), bob: r() * 6.28, amp: (8 + r() * 18) * S(), wag: 1.6 + r() * 1.2 });
   }
-  // coral
-  const corals = ["#c8506e", "#d07a3c", "#8a5bc4", "#c9a23a", "#3fa78f"];
-  for (let i = 0; i < 22; i++) {
-    const r = aqHash(100 + i), x = r() * WW - off;
-    if (x < -150 * S() || x > W + 150 * S()) continue;
-    const gy = sandY(x) + 6 * S(), col = corals[i % corals.length];
-    g.strokeStyle = col; g.lineCap = "round";
-    const branch = (x0, y0, ang, len, w, d) => {
-      const x1 = x0 + Math.sin(ang) * len, y1 = y0 - Math.cos(ang) * len;
-      g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      if (d > 0) { branch(x1, y1, ang - .35 - r() * .3, len * .72, w * .72, d - 1); branch(x1, y1, ang + .35 + r() * .3, len * .72, w * .72, d - 1); }
-      else { g.fillStyle = col; g.beginPath(); g.arc(x1, y1, w * .9, 0, 7); g.fill(); }
-    };
-    branch(x, gy, (r() - .5) * .3, (40 + r() * 45) * S(), (9 + r() * 5) * S(), 3);
+  AQ.fish.sort((a, b) => a.depth - b.depth);
+  AQ.snow = [];
+  for (let s = 0; s < 70; s++) { const r = aqHash(2000 + s); AQ.snow.push({ x: r() * W, y: r() * H, z: .3 + r() * .7, ph: r() * 6.28 }); }
+}
+// draw a fish picture in vertical strips that sway, so the body bends and the tail swishes
+function aqFish(c, im, x, y, w, h, dir, face, t, wag, amp) {
+  const strips = 7, iw = im.naturalWidth, ih = im.naturalHeight, sw = iw / strips;
+  c.save(); c.translate(x, y); c.scale(dir * face, 1);         // picture's own head side stays the head
+  for (let s = 0; s < strips; s++) {
+    // u = 0 at the head, 1 at the tail (head is on the picture's "face" side)
+    const u = face > 0 ? 1 - (s + .5) / strips : (s + .5) / strips;
+    const dy = Math.sin(t * wag * 2.2 - u * 2.4) * amp * u * u;
+    c.drawImage(im, s * sw, 0, sw + 1, ih, -w / 2 + s * w / strips, -h / 2 + dy, w / strips + 1, h);
   }
-  // sand
-  const sg = g.createLinearGradient(0, H * .83, 0, H);
-  sg.addColorStop(0, "#a8925e"); sg.addColorStop(1, "#5e4e2e");
-  g.fillStyle = sg; g.beginPath(); g.moveTo(0, H);
-  for (let x = 0; x <= W; x += 8) g.lineTo(x, sandY(x));
-  g.lineTo(W, H); g.closePath(); g.fill();
-  g.fillStyle = "rgba(0,0,0,.18)";   // pebbles
-  for (let i = 0; i < 260; i++) { const r = aqHash(300 + i), x = r() * WW - off; if (x < 0 || x > W) continue; const y = sandY(x) + r() * (H - sandY(x));
-    g.beginPath(); g.ellipse(x, y, (2 + r() * 5) * S(), (1.5 + r() * 3) * S(), 0, 0, 7); g.fill(); }
-  // light rays from the surface (baked in: big see-through shapes are slow for the TVs to redraw)
-  const rg2 = g.createLinearGradient(0, 0, 0, H * .85);
-  rg2.addColorStop(0, "rgba(190,240,255,.10)"); rg2.addColorStop(1, "rgba(190,240,255,0)");
-  g.fillStyle = rg2;
-  for (let i = 0; i < 9; i++) { const r = aqHash(900 + i), x = r() * WW - off, w = (60 + r() * 140) * S(), sl = .25 + r() * .25;
-    if (x < -400 * S() || x > W + 400 * S()) continue;
-    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w + H * sl, H * .85); g.lineTo(x + H * sl - w * .5, H * .85); g.closePath(); g.fill(); }
-  // gentle vignette (keeps the camera from blowing out)
-  const vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .75);
-  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.35)");
-  g.fillStyle = vg; g.fillRect(0, 0, W, H);
-  $("#stage").style.background = "url(" + b.toDataURL("image/jpeg", .9) + ") center/100% 100% no-repeat";
-  // seaweed strands in front of the sand
-  AQ.weeds = [];
-  for (let i = 0; i < 30; i++) {
-    const r = aqHash(500 + i), x = r() * WW - off;
-    if (x < -60 || x > W + 60) continue;
-    AQ.weeds.push({ x, y: sandY(x) + 10 * S(), h: (H * .18 + r() * H * .3), w: (7 + r() * 7) * S(), ph: r() * 6.28, sp: .5 + r() * .5,
-                    col: `hsl(${105 + r() * 50},${45 + r() * 20}%,${22 + r() * 12}%)` });
-  }
-  // fish: lanes across the 2-TV wall
-  AQ.fish = [];
-  for (let i = 0; i < 26; i++) {
-    const r = aqHash(700 + i), big = i < 3;
-    AQ.fish.push({ y: H * (.14 + r() * .62), len: (big ? 150 + r() * 60 : 46 + r() * 50) * S(), v: (big ? 45 : 70 + r() * 110) * S(),
-                   dir: r() < .5 ? 1 : -1, x0: r() * 10000, spr: (r() * AQ.spr.length) | 0, bob: r() * 6.28, amp: (6 + r() * 16) * S() });
-  }
-  // light rays from the surface
-  AQ.rays = [];
-  for (let i = 0; i < 9; i++) { const r = aqHash(900 + i); AQ.rays.push({ wx: r() * WW, w: (60 + r() * 140) * S(), ph: r() * 6.28, sl: .25 + r() * .25 }); }
-  AQ.rayGrad = ctx.createLinearGradient(0, 0, 0, H * .85);
-  AQ.rayGrad.addColorStop(0, "rgba(190,240,255,.11)"); AQ.rayGrad.addColorStop(1, "rgba(190,240,255,0)");
+  c.restore();
 }
 function aqDraw(c) {
   const t = Date.now() / 1000, off = vOff(), WW = 2 * W;
-  // fish (back to front: small first, the big ones last)
-  const span = WW + 600 * S();
-  for (let i = AQ.fish.length - 1; i >= 0; i--) {
-    const f = AQ.fish[i];
-    let p = ((f.x0 * S() + f.v * t) % span + span) % span;
-    const wx = f.dir > 0 ? p - 300 * S() : WW + 300 * S() - p, x = wx - off;
-    if (x < -f.len || x > W + f.len) continue;
-    const y = f.y + Math.sin(t * .7 + f.bob) * f.amp;
-    const fr = AQ.spr[f.spr][((t * (f.v / (25 * S())) + f.bob) | 0) & 1];
-    const w = f.len * 1.66, h = w * .55;
-    c.save(); c.translate(x, y); c.scale(f.dir, 1); c.rotate(Math.cos(t * .7 + f.bob) * .06);
-    c.globalAlpha = i < 3 ? .95 : .85;
-    c.drawImage(fr, -w * .55, -h * .5, w, h); c.restore();
+  // drifting particles ("marine snow") - tiny and faint
+  c.fillStyle = "#cfefff";
+  for (const p of AQ.snow) {
+    const x = (p.x + Math.sin(t * .3 + p.ph) * 14 * S() + t * 6 * p.z * S()) % W, y = (p.y + t * 9 * p.z * S()) % H;
+    c.globalAlpha = .12 + .2 * p.z; c.fillRect(x, y, 2.2 * p.z * S() + 1, 2.2 * p.z * S() + 1);
   }
   c.globalAlpha = 1;
-  // seaweed
-  c.lineCap = "round";
-  for (const s of AQ.weeds) {
-    c.strokeStyle = s.col; c.lineWidth = s.w;
-    const sw = Math.sin(t * s.sp + s.ph) * s.h * .18, sw2 = Math.sin(t * s.sp * 1.3 + s.ph + 1) * s.h * .1;
-    c.beginPath(); c.moveTo(s.x, s.y);
-    c.bezierCurveTo(s.x + sw2, s.y - s.h * .35, s.x + sw, s.y - s.h * .7, s.x + sw * 1.4, s.y - s.h); c.stroke();
+  const span = WW + 900 * S();
+  for (const f of AQ.fish) {
+    const im = AQ.img[f.k.f]; if (!im.complete || !im.naturalWidth) continue;
+    const p = ((f.x0 * S() + f.v * t) % span + span) % span;
+    const wx = f.dir > 0 ? p - 450 * S() : WW + 450 * S() - p, x = wx - off;
+    const len = f.k.size * H * f.depth, w = len, h = len * im.naturalHeight / im.naturalWidth;
+    if (x < -w || x > W + w) continue;
+    const y = f.y + Math.sin(t * .45 + f.bob) * f.amp;
+    c.globalAlpha = .55 + .45 * f.depth;
+    aqFish(c, im, x, y, w, h, f.dir, f.k.face, t + f.bob, f.k.slow ? .6 : f.wag, (f.k.slow ? .02 : .045) * h);
   }
+  c.globalAlpha = 1;
 }
+
 
 /* ---------------- main loop ---------------- */
 let last = performance.now(), frameAvg = 16;
@@ -699,7 +647,7 @@ setGlow("#4ac8ff");
 function setScene(s) {
   scene = s === "logo" ? "logo" : "aquarium";
   $("#still").style.display = scene === "logo" ? "" : "none";
-  if (scene === "logo") $("#stage").style.background = "";
+  for (const id of ["#aqbg", "#aqshade"]) { const e = $(id); if (e) e.style.display = scene === "logo" ? "none" : ""; }
   AQ.built = "";
 }
 setScene("aquarium");
