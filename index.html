@@ -81,6 +81,13 @@
   #rv .tmr { top: 74%; font-size: 19vh; line-height: 1; color: #ff8a94; font-variant-numeric: tabular-nums; -webkit-text-stroke: 1.2vh #171022; paint-order: stroke fill; filter: drop-shadow(0 1vh 0 #171022); }
   #rv .by { top: 91%; font-size: 7vh; color: #ff6b6b; -webkit-text-stroke: .8vh #171022; paint-order: stroke fill; filter: drop-shadow(0 .8vh 0 #171022); }
   #rv .note { position: absolute; right: 4%; bottom: 5%; font-size: 4.2vh; color: #fff; -webkit-text-stroke: .5vh #171022; paint-order: stroke fill; }
+  /* SAVE: bubbles rise and the timer screen melts away from the bottom up, showing the logo again */
+  body.saving #rv { display: block; z-index: 4; -webkit-mask-image: linear-gradient(to top, transparent 0%, transparent 44%, #000 50%, #000 100%);
+    -webkit-mask-size: 100% 200%; -webkit-mask-repeat: no-repeat; animation: rvWipe 2.6s cubic-bezier(.45,.05,.55,.95) forwards; }
+  body.saving #rv::before { animation: none; opacity: 0; transition: opacity .3s; }
+  body.saving #fx { z-index: 5; }
+  body.saving #rv .lbl, body.saving #rv .by { color: #7dffa0; }
+  @keyframes rvWipe { 0%, 18% { -webkit-mask-position: 0 0; } 100% { -webkit-mask-position: 0 100%; } }
   #dbg { position: absolute; left: 1vh; top: 1vh; color: #fffa; font: 2.4vh monospace; display: none; text-shadow: 0 0 .5vh #000; }
 </style>
 </head>
@@ -442,7 +449,14 @@ function countdown(m) {
   const counterEl = $("#counter");
   counterEl.style.display = m.show_counter && m.counter ? "block" : "none";
   counterEl.textContent = m.counter || "";
-  if (!m.phase || m.phase === "none") { el.classList.remove("show", "hurry"); edge.classList.remove("on"); document.body.classList.remove("resetting"); rvClock.phase = null; return; }
+  if (!m.phase || m.phase === "none") {
+    const was = document.body.classList.contains("resetting");
+    el.classList.remove("show", "hurry"); edge.classList.remove("on");
+    if (was && m.end === "saved") return saveTransition(m);
+    document.body.classList.remove("resetting"); rvClock.phase = null;
+    if (was && m.end === "reset") resetBoom(m);
+    return;
+  }
   const s = Math.max(0, m.secs | 0);
   /* the lawn game's timer, alone on screen (no logo). The TV counts down on its own clock so it ticks
      smoothly; the panel's updates only start it and pull it back if it drifts. */
@@ -482,12 +496,33 @@ function countdown(m) {
   edge.classList.toggle("on", hurry);
   if (hurry && s > 0) sparks(W / 2, H * .15, 12, ["#ff4a3d", "#ffd84a"]);
 }
+let saveTimer = 0;
+function saveBubbles() {
+  // a dense sheet of bubbles rising fast from the bottom edge, riding just ahead of the wipe
+  for (let i = 0; i < 170; i++) setTimeout(() => {
+    const r = (Math.random() < .3 ? rand(9, 22) : rand(3, 10)) * S();
+    bubbles.push({ x: rand(-.02, 1.02) * W, y: H + rand(10, 60) * S(), r, vy: -rand(420, 760) * S(),
+                   ph: rand(0, 6.28), wob: rand(.8, 1.8), amp: rand(4, 12) * S() });
+  }, rand(250, 2300));
+}
+function saveTransition(m) {
+  if (document.body.classList.contains("saving")) return;
+  const rv = $("#rv");
+  rv.querySelector(".lbl").textContent = "SAVED!";
+  rv.querySelector(".tmr").textContent = "";
+  const who = String(m.user || m.by || "").trim().toUpperCase();
+  rv.querySelector(".by").textContent = who && who !== "THE STREAMER" ? "SAVED BY " + who : "";
+  rv.querySelector(".note").textContent = "";
+  rvClock.phase = null;
+  document.body.classList.remove("resetting");
+  document.body.classList.add("saving");
+  saveBubbles();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => document.body.classList.remove("saving"), 2700);
+}
 function saved(m) {
-  countdown({ phase: "none", counter: $("#counter").textContent, show_counter: $("#counter").style.display === "block" });
-  lights({ ...m, l1: "SAVED!", l2: "by " + (m.user || "someone") + (m.saves ? "   ·   SAVE #" + m.saves : ""),
-           r1: m.saves ? "SAVE #" + m.saves : "SAVED!", r2: "thanks " + (m.user || "someone") + "!", tone: "green" });
-  tsunami(m);
-  sparks(W / 2, H / 2, 120, ["#5ad47a", "#eafff0", "#ffd84a", "#7dffa0"]);
+  if (document.body.classList.contains("resetting")) return saveTransition(m);
+  saveBubbles();
 }
 function resetBoom(m) {
   countdown({ phase: "none" });
