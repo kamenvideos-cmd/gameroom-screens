@@ -18,6 +18,8 @@
     padding: 1.4vh 4vh 1.4vh 1.6vh; border-radius: 99vh; background: rgba(2,20,38,.85); border: .35vh solid var(--glow, #4ac8ff);
     color: #fff; font-size: 4vh; white-space: nowrap; transition: transform .45s cubic-bezier(.3,1.4,.5,1); box-shadow: 0 0 4vh var(--glow, #4ac8ff); }
   #banner.show { transform: translate(-50%, 0); }
+  #banner:not(.show) { transform: translate(-50%, 70vh); }
+  #count { display: none !important; }   /* replaced by the full-screen lawn timer (#rv) */
   #banner img { width: 7.5vh; height: 7.5vh; object-fit: contain; }
   #banner .who { color: var(--glow, #7fe3ff); }
   #banner .cnt { color: #ffd84a; }
@@ -506,6 +508,131 @@ function gift(m) {
     setTimeout(() => crack(m), big === "tsunami" ? 2600 : 2200); setTimeout(() => lightning({ ...m, seed: (m.seed || 1) + 5 }), 3600); }
 }
 
+/* ---------------- aquarium idle scene: both TVs are one wide tank ----------------
+   Fish positions come from the wall clock (Date.now), so a fish leaving the left TV swims into the right one. */
+let scene = "aquarium";
+const AQ = { built: "", fish: [], weeds: [], rays: [], spr: [], rayGrad: null };
+function aqHash(i) { const r = rng32(i * 7919 + 17); return r; }
+function aqSprites() {
+  const hues = [190, 28, 205, 300, 48, 0, 135, 265];
+  AQ.spr = hues.map(h => [-1, 1].map(w => {
+    const c = document.createElement("canvas"); c.width = 200; c.height = 110;
+    const g = c.getContext("2d"); drawFish(g, 110, 55, 120, 1, h, w * 7);
+    if (h === 28 || h === 0) {   // clownfish-style white bands
+      g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(255,255,255,.85)";
+      g.fillRect(118, 20, 10, 70); g.fillRect(85, 20, 9, 70); g.globalCompositeOperation = "source-over";
+    }
+    return c;
+  }));
+}
+function aqBuild() {
+  const key = W + "x" + H + side;
+  if (AQ.built === key || !W) return;
+  AQ.built = key;
+  if (!AQ.spr.length) aqSprites();
+  const off = vOff(), WW = 2 * W;
+  // static backdrop -> CSS background (drawn once, costs nothing per frame)
+  const b = document.createElement("canvas"); b.width = W; b.height = H; const g = b.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#14607c"); sky.addColorStop(.35, "#0c4260"); sky.addColorStop(.75, "#082c44"); sky.addColorStop(1, "#061f30");
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const top = g.createLinearGradient(0, 0, 0, H * .12); top.addColorStop(0, "rgba(150,230,255,.28)"); top.addColorStop(1, "rgba(150,230,255,0)");
+  g.fillStyle = top; g.fillRect(0, 0, W, H * .12);
+  const sandY = x => H * (.865 + .025 * Math.sin((x + off) / WW * 9.4) + .012 * Math.sin((x + off) / WW * 23 + 1.3));
+  // far rocks
+  for (let i = 0; i < 16; i++) {
+    const r = aqHash(i), wx = r() * WW, x = wx - off, rw = (60 + r() * 140) * S(), rh = rw * (.45 + r() * .35);
+    if (x < -rw || x > W + rw) continue;
+    const gy = sandY(x);
+    const rg = g.createLinearGradient(0, gy - rh, 0, gy);
+    rg.addColorStop(0, "#3f5a68"); rg.addColorStop(1, "#1d2d36");
+    g.fillStyle = rg; g.beginPath(); g.ellipse(x, gy, rw, rh, 0, Math.PI, 0); g.fill();
+  }
+  // coral
+  const corals = ["#c8506e", "#d07a3c", "#8a5bc4", "#c9a23a", "#3fa78f"];
+  for (let i = 0; i < 22; i++) {
+    const r = aqHash(100 + i), x = r() * WW - off;
+    if (x < -150 * S() || x > W + 150 * S()) continue;
+    const gy = sandY(x) + 6 * S(), col = corals[i % corals.length];
+    g.strokeStyle = col; g.lineCap = "round";
+    const branch = (x0, y0, ang, len, w, d) => {
+      const x1 = x0 + Math.sin(ang) * len, y1 = y0 - Math.cos(ang) * len;
+      g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      if (d > 0) { branch(x1, y1, ang - .35 - r() * .3, len * .72, w * .72, d - 1); branch(x1, y1, ang + .35 + r() * .3, len * .72, w * .72, d - 1); }
+      else { g.fillStyle = col; g.beginPath(); g.arc(x1, y1, w * .9, 0, 7); g.fill(); }
+    };
+    branch(x, gy, (r() - .5) * .3, (40 + r() * 45) * S(), (9 + r() * 5) * S(), 3);
+  }
+  // sand
+  const sg = g.createLinearGradient(0, H * .83, 0, H);
+  sg.addColorStop(0, "#a8925e"); sg.addColorStop(1, "#5e4e2e");
+  g.fillStyle = sg; g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 8) g.lineTo(x, sandY(x));
+  g.lineTo(W, H); g.closePath(); g.fill();
+  g.fillStyle = "rgba(0,0,0,.18)";   // pebbles
+  for (let i = 0; i < 260; i++) { const r = aqHash(300 + i), x = r() * WW - off; if (x < 0 || x > W) continue; const y = sandY(x) + r() * (H - sandY(x));
+    g.beginPath(); g.ellipse(x, y, (2 + r() * 5) * S(), (1.5 + r() * 3) * S(), 0, 0, 7); g.fill(); }
+  // gentle vignette (keeps the camera from blowing out)
+  const vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .75);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.35)");
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  $("#stage").style.background = "url(" + b.toDataURL("image/jpeg", .9) + ") center/100% 100% no-repeat";
+  // seaweed strands in front of the sand
+  AQ.weeds = [];
+  for (let i = 0; i < 30; i++) {
+    const r = aqHash(500 + i), x = r() * WW - off;
+    if (x < -60 || x > W + 60) continue;
+    AQ.weeds.push({ x, y: sandY(x) + 10 * S(), h: (H * .18 + r() * H * .3), w: (7 + r() * 7) * S(), ph: r() * 6.28, sp: .5 + r() * .5,
+                    col: `hsl(${105 + r() * 50},${45 + r() * 20}%,${22 + r() * 12}%)` });
+  }
+  // fish: lanes across the 2-TV wall
+  AQ.fish = [];
+  for (let i = 0; i < 26; i++) {
+    const r = aqHash(700 + i), big = i < 3;
+    AQ.fish.push({ y: H * (.14 + r() * .62), len: (big ? 150 + r() * 60 : 46 + r() * 50) * S(), v: (big ? 45 : 70 + r() * 110) * S(),
+                   dir: r() < .5 ? 1 : -1, x0: r() * 10000, spr: (r() * AQ.spr.length) | 0, bob: r() * 6.28, amp: (6 + r() * 16) * S() });
+  }
+  // light rays from the surface
+  AQ.rays = [];
+  for (let i = 0; i < 9; i++) { const r = aqHash(900 + i); AQ.rays.push({ wx: r() * WW, w: (60 + r() * 140) * S(), ph: r() * 6.28, sl: .25 + r() * .25 }); }
+  AQ.rayGrad = ctx.createLinearGradient(0, 0, 0, H * .85);
+  AQ.rayGrad.addColorStop(0, "rgba(190,240,255,.11)"); AQ.rayGrad.addColorStop(1, "rgba(190,240,255,0)");
+}
+function aqDraw(c) {
+  const t = Date.now() / 1000, off = vOff(), WW = 2 * W;
+  // rays
+  c.fillStyle = AQ.rayGrad;
+  for (const r of AQ.rays) {
+    const x = r.wx - off + Math.sin(t * .15 + r.ph) * 60 * S(); if (x < -400 * S() || x > W + 400 * S()) continue;
+    c.globalAlpha = .55 + .45 * Math.sin(t * .4 + r.ph);
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x + r.w, 0); c.lineTo(x + r.w + H * r.sl, H * .85); c.lineTo(x + H * r.sl - r.w * .5, H * .85); c.closePath(); c.fill();
+  }
+  c.globalAlpha = 1;
+  // fish (back to front: small first, the big ones last)
+  const span = WW + 600 * S();
+  for (let i = AQ.fish.length - 1; i >= 0; i--) {
+    const f = AQ.fish[i];
+    let p = ((f.x0 * S() + f.v * t) % span + span) % span;
+    const wx = f.dir > 0 ? p - 300 * S() : WW + 300 * S() - p, x = wx - off;
+    if (x < -f.len || x > W + f.len) continue;
+    const y = f.y + Math.sin(t * .7 + f.bob) * f.amp;
+    const fr = AQ.spr[f.spr][((t * (f.v / (25 * S())) + f.bob) | 0) & 1];
+    const w = f.len * 1.66, h = w * .55;
+    c.save(); c.translate(x, y); c.scale(f.dir, 1); c.rotate(Math.cos(t * .7 + f.bob) * .06);
+    c.globalAlpha = i < 3 ? .95 : .85;
+    c.drawImage(fr, -w * .55, -h * .5, w, h); c.restore();
+  }
+  c.globalAlpha = 1;
+  // seaweed
+  c.lineCap = "round";
+  for (const s of AQ.weeds) {
+    c.strokeStyle = s.col; c.lineWidth = s.w;
+    const sw = Math.sin(t * s.sp + s.ph) * s.h * .18, sw2 = Math.sin(t * s.sp * 1.3 + s.ph + 1) * s.h * .1;
+    c.beginPath(); c.moveTo(s.x, s.y);
+    c.bezierCurveTo(s.x + sw2, s.y - s.h * .35, s.x + sw, s.y - s.h * .7, s.x + sw * 1.4, s.y - s.h); c.stroke();
+  }
+}
+
 /* ---------------- main loop ---------------- */
 let last = performance.now(), frameAvg = 16;
 function frame(now) {
@@ -513,9 +640,11 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frameAvg = frameAvg * 0.97 + dt * 1000 * 0.03;
   ctx.clearRect(0, 0, W, H);
+  const aq = scene === "aquarium";
+  if (aq) { aqBuild(); aqDraw(ctx); }
   // bubbles
   if (Math.random() < dt * 4.5 * ambient) addBubble(VENTS[(Math.random() * VENTS.length) | 0] * W + rand(-W * .03, W * .03), H + 20, Math.random() < .25);
-  if (Math.random() < dt * 1.2 * ambient) addBubble(OCTO.x * W + rand(-W * .05, W * .05), OCTO.y * H + rand(0, H * .1), false);
+  if (!aq && Math.random() < dt * 1.2 * ambient) addBubble(OCTO.x * W + rand(-W * .05, W * .05), OCTO.y * H + rand(0, H * .1), false);
   const surface = H * 0.03;
   bubbles = bubbles.filter(b => {
     b.y += b.vy * dt; b.ph += dt * b.wob * 2.2;
@@ -553,6 +682,8 @@ function handle(m, senderId) {
       if (m.side) side = m.side;
       if (m.color) setGlow(m.color);
       if (m.ambient != null) ambient = m.ambient;
+      if (m.scene) setScene(m.scene);
+      AQ.built = "";   // side may have changed
       dbg.style.display = m.debug ? "block" : "none";
       dbg.textContent = "side: " + side;
       break;
@@ -566,6 +697,13 @@ function handle(m, senderId) {
   }
 }
 setGlow("#4ac8ff");
+function setScene(s) {
+  scene = s === "logo" ? "logo" : "aquarium";
+  $("#still").style.display = scene === "logo" ? "" : "none";
+  if (scene === "logo") $("#stage").style.background = "";
+  AQ.built = "";
+}
+setScene("aquarium");
 
 /* ---------------- Cast receiver ---------------- */
 const PREVIEW = new URLSearchParams(location.search).has("preview");
@@ -580,6 +718,7 @@ if (!PREVIEW && window.cast && cast.framework) {
   rc.start(opts);
 } else {
   const q = new URLSearchParams(location.search); side = q.get("side") || "left";
+  if (q.get("scene")) setScene(q.get("scene"));
   const demo = { user: "TestViewer", gift: "Galaxy", icon: "", count: 25 };
   addEventListener("keydown", e => {
     if ("1234".includes(e.key)) handle({ type: "gift", ...demo, tier: +e.key, seed: Date.now() });
