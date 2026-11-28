@@ -572,6 +572,13 @@ function aqBuild() {
   g.fillStyle = "rgba(0,0,0,.18)";   // pebbles
   for (let i = 0; i < 260; i++) { const r = aqHash(300 + i), x = r() * WW - off; if (x < 0 || x > W) continue; const y = sandY(x) + r() * (H - sandY(x));
     g.beginPath(); g.ellipse(x, y, (2 + r() * 5) * S(), (1.5 + r() * 3) * S(), 0, 0, 7); g.fill(); }
+  // light rays from the surface (baked in: big see-through shapes are slow for the TVs to redraw)
+  const rg2 = g.createLinearGradient(0, 0, 0, H * .85);
+  rg2.addColorStop(0, "rgba(190,240,255,.10)"); rg2.addColorStop(1, "rgba(190,240,255,0)");
+  g.fillStyle = rg2;
+  for (let i = 0; i < 9; i++) { const r = aqHash(900 + i), x = r() * WW - off, w = (60 + r() * 140) * S(), sl = .25 + r() * .25;
+    if (x < -400 * S() || x > W + 400 * S()) continue;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w + H * sl, H * .85); g.lineTo(x + H * sl - w * .5, H * .85); g.closePath(); g.fill(); }
   // gentle vignette (keeps the camera from blowing out)
   const vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .75);
   vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.35)");
@@ -600,14 +607,6 @@ function aqBuild() {
 }
 function aqDraw(c) {
   const t = Date.now() / 1000, off = vOff(), WW = 2 * W;
-  // rays
-  c.fillStyle = AQ.rayGrad;
-  for (const r of AQ.rays) {
-    const x = r.wx - off + Math.sin(t * .15 + r.ph) * 60 * S(); if (x < -400 * S() || x > W + 400 * S()) continue;
-    c.globalAlpha = .55 + .45 * Math.sin(t * .4 + r.ph);
-    c.beginPath(); c.moveTo(x, 0); c.lineTo(x + r.w, 0); c.lineTo(x + r.w + H * r.sl, H * .85); c.lineTo(x + H * r.sl - r.w * .5, H * .85); c.closePath(); c.fill();
-  }
-  c.globalAlpha = 1;
   // fish (back to front: small first, the big ones last)
   const span = WW + 600 * S();
   for (let i = AQ.fish.length - 1; i >= 0; i--) {
